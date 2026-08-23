@@ -38,6 +38,16 @@ enum AppFonts {
         .body
     }
     
+    /// Bold body text
+    static var bodyBold: Font {
+        .body.bold()
+    }
+    
+    /// Bold caption text
+    static var captionBold: Font {
+        .caption.bold()
+    }
+    
     /// Subheadline for secondary info
     static var subheadline: Font {
         .subheadline

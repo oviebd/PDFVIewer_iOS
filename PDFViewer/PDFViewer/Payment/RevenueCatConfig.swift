@@ -8,8 +8,8 @@
 import Foundation
 
 struct RevenueCatConfig {
-    static let apiKey = "appl_xdCLhyqVLsBapOIxktYmmkJnqOf"
-    static let entitlementId = "CleanPDFReader Pro"
+    static let apiKey = "appl_hTkThEhhBtjUIaoxvBBDntjsxmU"
+    static let entitlementId = "PureRead_entitlement_001"
     
     struct Products {
         static let monthly = "com.habiburrahmanovie.PDFViewer_monthly_subscription"

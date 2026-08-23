@@ -82,6 +82,12 @@ enum AppImages {
     /// Brightness/sun
     static let brightness = "sun.max.fill"
     
+    /// AI assistant
+    static let ai = "sparkles"
+    
+    /// Search
+    static let search = "magnifyingglass"
+    
     // MARK: - Labels & Menu
     
     /// Delete label

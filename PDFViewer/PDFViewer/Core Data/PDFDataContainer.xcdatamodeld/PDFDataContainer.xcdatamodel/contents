@@ -1,5 +1,21 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <model type="com.apple.IDECoreDataModeler.DataModel" documentVersion="1.0" lastSavedToolsVersion="24512" systemVersion="25C56" minimumToolsVersion="Automatic" sourceLanguage="Swift" usedWithSwiftData="YES" userDefinedModelVersionIdentifier="">
+    <entity name="DocumentAIIndexEntity" representedClassName="DocumentAIIndexEntity" syncable="YES" codeGenerationType="class">
+        <attribute name="documentKey" attributeType="String"/>
+        <attribute name="fingerprint" attributeType="String"/>
+        <attribute name="indexedPageCount" attributeType="Integer 16" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="isComplete" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="pageCount" attributeType="Integer 16" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="updatedAt" attributeType="Date" usesScalarValueType="NO"/>
+    </entity>
+    <entity name="DocumentChunkEntity" representedClassName="DocumentChunkEntity" syncable="YES" codeGenerationType="class">
+        <attribute name="chunkIndex" attributeType="Integer 16" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="chunkID" attributeType="String"/>
+        <attribute name="documentKey" attributeType="String"/>
+        <attribute name="pageNumber" attributeType="Integer 16" defaultValueString="1" usesScalarValueType="YES"/>
+        <attribute name="section" optional="YES" attributeType="String"/>
+        <attribute name="text" attributeType="String"/>
+    </entity>
     <entity name="PDFEntity" representedClassName="PDFEntity" syncable="YES" codeGenerationType="class">
         <attribute name="annotationData" optional="YES" attributeType="Binary"/>
         <attribute name="bookmarkData" attributeType="Binary"/>

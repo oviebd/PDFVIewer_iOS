@@ -27,7 +27,7 @@ struct PDFViewerApp: App {
         
         // Configure RevenueCat with your API key
         Purchases.logLevel = .debug
-        Purchases.configure(withAPIKey: "appl_xdCLhyqVLsBapOIxktYmmkJnqOf")
+        Purchases.configure(withAPIKey: "appl_hTkThEhhBtjUIaoxvBBDntjsxmU")
     }
 
     var body: some Scene {

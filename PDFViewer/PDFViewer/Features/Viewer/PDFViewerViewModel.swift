@@ -22,14 +22,25 @@ class PDFViewerViewModel: ObservableObject {
     @Published var displayBrightness: CGFloat = 100
     @Published var pageProgressText: String = ""
     @Published var showGoToPageDialog: Bool = false
+    @Published var showAIAssistant = false
+    @Published var activeAIRoute: AIFeatureRoute?
+    @Published var showExplainSheet = false
+    @Published var explainSelectionText = ""
+    @Published var explainPageNumber = 1
+    @Published private(set) var indexStatus: DocumentIndexStatus?
 
     private var repository: PDFRepositoryProtocol
     private var cancellables = Set<AnyCancellable>()
     private var backgroundCancellables = Set<AnyCancellable>()
     private let pageChangeSubject = PassthroughSubject<Int, Never>()
+    private let indexService: DocumentIndexServiceProtocol
+    private var indexingTask: Task<Void, Never>?
 
-
-    init(pdfFile: PDFModelData, repository: PDFRepositoryProtocol) {
+    init(
+        pdfFile: PDFModelData,
+        repository: PDFRepositoryProtocol,
+        indexService: DocumentIndexServiceProtocol = DocumentIndexService()
+    ) {
         let initialActions = PDFKitViewActions()
         let resolvedURL = pdfFile.resolveSecureURL()
         
@@ -37,12 +48,16 @@ class PDFViewerViewModel: ObservableObject {
         self.currentPDF = resolvedURL
         self.repository = repository
         self.actions = initialActions
+        self.indexService = indexService
         
         self.annotationViewModel = AnnotationViewModel(pdfData: pdfFile, currentPDF: resolvedURL, actions: initialActions, repository: repository)
         
         readingMode = ReadingMode(rawValue: UserDefaultsHelper.shared.savedReadingMode ?? "") ?? .normal
         displayBrightness = UserDefaultsHelper.shared.savedBrightness
-        
+
+        initialActions.onExplainRequested = { [weak self] text, pageNumber in
+            self?.presentExplain(selectedText: text, pageNumber: pageNumber)
+        }
         if let url = currentPDF {
             repository.getSingleData(pdfKey: pdfData.key)
                 .receive(on: DispatchQueue.main)
@@ -79,6 +94,9 @@ class PDFViewerViewModel: ObservableObject {
     
     func unloadPdfData(){
         saveLastOpenedPageNumberInDb(isFinal: true)
+        indexService.cancelIndexing(documentID: pdfData.key)
+        indexingTask?.cancel()
+        indexingTask = nil
         currentPDF?.stopAccessingSecurityScopedResource()
         cancellables.removeAll()
     }
@@ -163,5 +181,48 @@ extension PDFViewerViewModel {
 
     func getTotalPages() -> Int {
         return actions.getTotalPageNumber() ?? 0
+    }
+
+    func currentPageNumber() -> Int {
+        actions.getCurrentPageNumber() ?? pdfData.lastOpenedPage
+    }
+
+    func currentSelectedText() -> String? {
+        actions.getSelectedText()
+    }
+
+    func startDocumentIndexing() {
+        guard let url = currentPDF else { return }
+        indexService.cancelIndexing(documentID: pdfData.key)
+        indexingTask = indexService.startIndexing(
+            url: url,
+            documentID: pdfData.key,
+            priorityPage: currentPageNumber()
+        ) { [weak self] status in
+            self?.indexStatus = status
+        }
+    }
+
+    func presentExplain(selectedText: String, pageNumber: Int) {
+        explainSelectionText = selectedText
+        explainPageNumber = pageNumber
+        showExplainSheet = true
+    }
+
+    func openAIRoute(_ route: AIFeatureRoute) {
+        showAIAssistant = false
+        activeAIRoute = route
+    }
+
+    func navigateToPage(_ page: Int, highlightText: String? = nil) {
+        if let highlightText {
+            actions.navigateToSearchResult(pageNumber: page, highlightText: highlightText)
+        } else {
+            jumpToPage(page)
+        }
+    }
+
+    func dismissAIRoute() {
+        activeAIRoute = nil
     }
 }

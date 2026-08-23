@@ -61,6 +61,7 @@ struct PDFViewerView: View {
             viewModel.updateLastOpenedtime()
             viewModel.startTrackingProgress()
             viewModel.goToPage()
+            viewModel.startDocumentIndexing()
             
             viewModel.annotationViewModel.onPremiumRestricted = { message in
                 subscriptionVM.showPremiumAlert(message: message)
@@ -75,6 +76,29 @@ struct PDFViewerView: View {
 
         .sheet(isPresented: $viewModel.showBrightnessControls) {
             brightnessSettingsSheet
+        }
+        .sheet(isPresented: $viewModel.showAIAssistant) {
+            AIAssistantSheet { route in
+                viewModel.openAIRoute(route)
+            }
+        }
+        .sheet(isPresented: $viewModel.showExplainSheet) {
+            ExplainView(
+                selectedText: viewModel.explainSelectionText,
+                pageNumber: viewModel.explainPageNumber,
+                documentURL: viewModel.currentPDF,
+                onAskAboutThis: {
+                    viewModel.showExplainSheet = false
+                    viewModel.openAIRoute(.chat)
+                },
+                onNavigateToPage: { page in
+                    viewModel.showExplainSheet = false
+                    viewModel.navigateToPage(page)
+                }
+            )
+        }
+        .sheet(item: $viewModel.activeAIRoute) { route in
+            aiFeatureSheet(for: route)
         }
         .premiumFeatureAlert(
             isPresented: $subscriptionVM.isShowingPremiumAlert,
@@ -190,6 +214,22 @@ extension PDFViewerView {
 
                 HStack(spacing: AppSpacing.md) {
                     Button {
+                        viewModel.showAIAssistant = true
+                    } label: {
+                        Image(systemName: AppImages.ai)
+                            .font(AppFonts.iconMedium)
+                            .foregroundColor(AppColors.textPrimary)
+                    }
+
+                    Button {
+                        viewModel.openAIRoute(.search)
+                    } label: {
+                        Image(systemName: AppImages.search)
+                            .font(AppFonts.iconMedium)
+                            .foregroundColor(AppColors.textPrimary)
+                    }
+
+                    Button {
                         viewModel.annotationViewModel.exportPdf()
                     } label: {
                         Image(systemName: AppImages.download)
@@ -255,6 +295,54 @@ extension PDFViewerView {
 }
 
 extension PDFViewerView {
+    @ViewBuilder
+    func aiFeatureSheet(for route: AIFeatureRoute) -> some View {
+        switch route {
+        case .explain:
+            ExplainView(
+                selectedText: viewModel.currentSelectedText() ?? viewModel.explainSelectionText,
+                pageNumber: viewModel.currentPageNumber(),
+                documentURL: viewModel.currentPDF,
+                onAskAboutThis: {
+                    viewModel.dismissAIRoute()
+                    viewModel.openAIRoute(.chat)
+                },
+                onNavigateToPage: { page in
+                    viewModel.dismissAIRoute()
+                    viewModel.navigateToPage(page)
+                }
+            )
+        case .chat:
+            ChatView(documentID: viewModel.pdfData.key) { page in
+                viewModel.dismissAIRoute()
+                viewModel.navigateToPage(page)
+            }
+        case .search:
+            DocumentSearchView(
+                documentID: viewModel.pdfData.key,
+                documentURL: viewModel.currentPDF
+            ) { result in
+                viewModel.dismissAIRoute()
+                viewModel.navigateToPage(result.pageNumber, highlightText: result.highlightText)
+            }
+        case .summarize:
+            SummarizeView(
+                documentID: viewModel.pdfData.key,
+                documentURL: viewModel.currentPDF,
+                currentPage: viewModel.currentPageNumber(),
+                selectedText: viewModel.currentSelectedText(),
+                onAskAboutThis: {
+                    viewModel.dismissAIRoute()
+                    viewModel.openAIRoute(.chat)
+                },
+                onNavigateToPage: { page in
+                    viewModel.dismissAIRoute()
+                    viewModel.navigateToPage(page)
+                }
+            )
+        }
+    }
+
     var brightnessSettingsSheet: some View {
         BrightnessSettingPopupView(showPalette: $viewModel.showBrightnessControls,
                                    value: viewModel.displayBrightness) {

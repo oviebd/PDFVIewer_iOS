@@ -102,10 +102,21 @@ class PDFLocalDataStore {
             .tryMap { [weak self] entities in
                 guard let self, let object = entities.first else { throw NSError(domain: "DeleteError", code: 404) }
                 context.delete(object)
+                try deleteAIIndexSync(documentID: pdfKey, in: context)
                 try self.context.save()
                 return true
             }
             .eraseToAnyPublisher()
+    }
+
+    private func deleteAIIndexSync(documentID: String, in context: NSManagedObjectContext) throws {
+        let chunkRequest: NSFetchRequest<DocumentChunkEntity> = DocumentChunkEntity.fetchRequest()
+        chunkRequest.predicate = NSPredicate(format: "documentKey == %@", documentID)
+        try context.fetch(chunkRequest).forEach { context.delete($0) }
+
+        let indexRequest: NSFetchRequest<DocumentAIIndexEntity> = DocumentAIIndexEntity.fetchRequest()
+        indexRequest.predicate = NSPredicate(format: "documentKey == %@", documentID)
+        try context.fetch(indexRequest).forEach { context.delete($0) }
     }
 
     // MARK: - Folder Operations

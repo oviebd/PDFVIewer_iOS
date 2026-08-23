@@ -108,6 +108,62 @@ enum AppStrings {
         static let setWidth = "Set Width"
     }
     
+    // MARK: - AI
+    
+    enum AI {
+        static let assistantTitle = "AI Assistant"
+        static let assistantSubtitle = "What would you like to do?"
+        static let explain = "Explain"
+        static let askPDF = "Ask PDF"
+        static let smartSearch = "Smart Search"
+        static let summarize = "Summarize"
+        static let explainWithAI = "Explain with AI"
+        static let explainMore = "Explain More"
+        static let askAboutThis = "Ask About This"
+        static let searchPrompt = "What are you looking for?"
+        static let exact = "Exact"
+        static let smart = "Smart"
+        static let sources = "Sources"
+        static let basedOn = "Based on:"
+        static let viewSources = "View Sources"
+        static let currentPage = "Current Page"
+        static let selectedText = "Selected Text"
+        static let entireDocument = "Entire Document"
+        static let documentSummary = "Document Summary"
+        static let overview = "Overview"
+        static let keyPoints = "Key Points"
+        static let selectedTextPreview = "Selected Text"
+        static let explanation = "Explanation"
+        static let disclaimer = "AI can make mistakes. Verify important information against the original document."
+        static let preparing = "Preparing this document…"
+        static let retrieving = "Finding relevant sections…"
+        static let generating = "Thinking…"
+        static let unavailable = "On-device AI isn't available on this device."
+        static let unsupported = "On-device AI requires iOS 26 or later."
+        static let modelNotReady = "Apple Intelligence is still setting up on this device. Try again in a few minutes."
+        static let deviceNotEligible = "This device doesn't support Apple Intelligence."
+        static let assetsUnavailable = "On-device AI models aren't available yet. On Simulator, use macOS 26+ with Apple Intelligence enabled and matching Xcode/Simulator versions. On device, turn on Apple Intelligence in Settings."
+        static let simulatorUnavailable = "On-device AI in Simulator requires macOS 26 or later with Apple Intelligence enabled on your Mac, plus matching Xcode and Simulator versions."
+        static let errorGeneric = "Something went wrong. Try again."
+        static let emptySelection = "Select some text to continue."
+        static let tryAgain = "Try Again"
+        static let cancel = "Cancel"
+        static let noResults = "No results found."
+        static let suggestedPromptsTitle = "Suggested questions"
+        
+        static let suggestedPrompts = [
+            "What is this document about?",
+            "What are the key points?",
+            "What are the important dates?",
+            "What are the risks?",
+            "What does this document say about payment?"
+        ]
+        
+        static func pageLabel(_ page: Int) -> String {
+            "Page \(page)"
+        }
+    }
+    
     // MARK: - Errors
     
     enum Errors {

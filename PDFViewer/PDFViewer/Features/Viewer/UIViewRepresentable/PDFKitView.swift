@@ -17,9 +17,12 @@ class PDFKitViewActions: ObservableObject {
 
     @Published var canUndo: Bool = false
     @Published var canRedo: Bool = false
+    @Published var selectedText: String = ""
+    @Published var selectedPageNumber: Int = 1
 
     var onPageChanged: ((Int) -> Void)?
     var onAnnotationEditFinished: (() -> Void)?
+    var onExplainRequested: ((String, Int) -> Void)?
 
     init() {
         annotationEditFinishedPublisher
@@ -73,6 +76,18 @@ class PDFKitViewActions: ObservableObject {
     func exportAnnotatedPdf(completion: @escaping (URL?) -> Void) {
         coordinator?.saveAnnotatedCopy(completion: completion)
     }
+
+    func getSelectedText() -> String? {
+        coordinator?.getSelectedText()
+    }
+
+    func getPageText(pageNumber: Int) -> String? {
+        coordinator?.getPageText(pageNumber: pageNumber)
+    }
+
+    func navigateToSearchResult(pageNumber: Int, highlightText: String?) {
+        coordinator?.navigateToSearchResult(pageNumber: pageNumber, highlightText: highlightText)
+    }
     
     deinit{
         cancellables.removeAll()
@@ -102,7 +117,7 @@ struct PDFKitView: UIViewRepresentable {
         let containerView = UIView()
         containerView.clipsToBounds = true
         
-        let pdfView = PDFView()
+        let pdfView = SelectablePDFView()
         pdfView.document = PDFDocument(url: pdfURL)
         pdfView.translatesAutoresizingMaskIntoConstraints = false
         pdfView.translatesAutoresizingMaskIntoConstraints = false
@@ -170,7 +185,7 @@ struct PDFKitView: UIViewRepresentable {
     // MARK: - Coordinator Keeps Objects Alive
 
     class Coordinator: NSObject, PKCanvasViewDelegate, UIGestureRecognizerDelegate {
-        var pdfView: PDFView?
+        var pdfView: SelectablePDFView?
         var canvasContainerView: UIView?
         var containerView: UIView?
         weak var actions: PDFKitViewActions?
@@ -195,6 +210,19 @@ struct PDFKitView: UIViewRepresentable {
             guard let pdfView = pdfView else { return }
             
             refreshDocument()
+
+            pdfView.onExplainRequested = { [weak self] text, pageNumber in
+                self?.actions?.selectedText = text
+                self?.actions?.selectedPageNumber = pageNumber
+                self?.actions?.onExplainRequested?(text, pageNumber)
+            }
+            
+            NotificationCenter.default.addObserver(
+                self,
+                selector: #selector(selectionChanged),
+                name: .PDFViewSelectionChanged,
+                object: pdfView
+            )
             
             NotificationCenter.default.addObserver(
                 self,
@@ -243,6 +271,20 @@ struct PDFKitView: UIViewRepresentable {
             displayLink = nil
         }
         
+        @objc func selectionChanged() {
+            guard let pdfView = pdfView,
+                  let selection = pdfView.currentSelection,
+                  let text = selection.string?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !text.isEmpty,
+                  let page = selection.pages.first,
+                  let document = pdfView.document else {
+                actions?.selectedText = ""
+                return
+            }
+            actions?.selectedText = text
+            actions?.selectedPageNumber = document.index(for: page) + 1
+        }
+
         @objc func pdfViewChanged() {
             updateCanvasFrames()
             if let page = getCurrentPageNumber() {
@@ -356,6 +398,7 @@ struct PDFKitView: UIViewRepresentable {
             let tool: PKTool
             let isDrawingEnabled = setting.annotationTool != .none
             self.isDrawingEnabled = isDrawingEnabled
+            pdfView?.isDrawingEnabled = isDrawingEnabled
             
             switch setting.annotationTool {
             case .pen:
@@ -477,6 +520,48 @@ struct PDFKitView: UIViewRepresentable {
                 return nil
             }
             return index + 1
+        }
+
+        func getSelectedText() -> String? {
+            guard let text = pdfView?.currentSelection?.string?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !text.isEmpty else {
+                return nil
+            }
+            return text
+        }
+
+        func getPageText(pageNumber: Int) -> String? {
+            guard let document = pdfView?.document else { return nil }
+            let index = pageNumber - 1
+            guard index >= 0, index < document.pageCount else { return nil }
+            return document.page(at: index)?.string
+        }
+
+        func navigateToSearchResult(pageNumber: Int, highlightText: String?) {
+            goToPage(pageNumber)
+            guard let pdfView = pdfView,
+                  let document = pdfView.document,
+                  pageNumber > 0,
+                  pageNumber <= document.pageCount,
+                  let page = document.page(at: pageNumber - 1) else {
+                return
+            }
+
+            if let highlightText,
+               !highlightText.isEmpty,
+               let pageText = page.string,
+               let range = pageText.range(of: highlightText, options: .caseInsensitive) {
+                let nsRange = NSRange(range, in: pageText)
+                if let selection = page.selection(for: nsRange) {
+                    pdfView.currentSelection = selection
+                    pdfView.go(to: selection)
+                    pdfView.setCurrentSelection(selection, animate: true)
+                } else {
+                    pdfView.go(to: page)
+                }
+            } else {
+                pdfView.go(to: page)
+            }
         }
 
         deinit {
