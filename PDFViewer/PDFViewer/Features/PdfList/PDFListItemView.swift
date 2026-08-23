@@ -98,12 +98,11 @@ struct PDFListItemView: View {
                 Image(systemName: pdf.isFavorite ? AppImages.heartFill : AppImages.heart)
                     .font(AppFonts.favoriteIcon)
                     .foregroundColor(pdf.isFavorite ? AppColors.favorite : AppColors.inactive)
-                    .padding(AppSpacing.xs)
+                    .frame(width: 36, height: 36)
                     .background(AppColors.buttonBackground)
                     .clipShape(Circle())
-                    .shadow(color: AppColors.shadowLight, radius: AppSpacing.shadowRadiusLight, x: 0, y: 2)
             }
-            .buttonStyle(BorderlessButtonStyle())
+            .buttonStyle(.plain)
         }
         .padding(.vertical, AppSpacing.xs)
         .background(Color.clear)

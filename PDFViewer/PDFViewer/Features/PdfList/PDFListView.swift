@@ -85,9 +85,10 @@ struct PDFListView: View {
                                         startPoint: .topLeading,
                                         endPoint: .bottomTrailing
                                     ))
-                                    .shadow(color: AppColors.shadowHeavy, radius: AppSpacing.shadowRadiusMedium, x: 0, y: 5)
                             )
+                            .shadow(color: AppColors.shadowHeavy, radius: AppSpacing.shadowRadiusMedium, x: 0, y: 5)
                     }
+                    .buttonStyle(.plain)
                     .padding(.trailing, AppSpacing.lg)
                     .padding(.bottom, AppSpacing.xxl)
                     .transition(.scale.combined(with: .opacity))
@@ -119,6 +120,7 @@ struct PDFListView: View {
             .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $viewModel.searchText, prompt: AppStrings.PDFList.searchPrompt)
             .background(AppColors.background.ignoresSafeArea())
+            .solidNavigationChrome()
             .navigationDestination(for: PDFNavigationRoute.self) { route in
                 switch route {
                 case let .viewer(pdf):
@@ -231,7 +233,7 @@ struct PDFListView: View {
                             .disabled(viewModel.selectedPDFKeys.isEmpty)
                         }
                         .padding()
-                        .background(.ultraThinMaterial)
+                        .background(AppColors.surface)
                     }
                     .transition(.move(edge: .bottom))
                 }

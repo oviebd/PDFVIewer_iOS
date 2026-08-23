@@ -9,7 +9,7 @@ import SwiftUI
 
 struct ControlButton: View {
     var systemName: String
-    var color: Color = AppColors.background
+    var color: Color = AppColors.surfaceLight
     var foreground: Color = AppColors.textPrimary
     var action: () -> Void
 
@@ -17,11 +17,14 @@ struct ControlButton: View {
         Button(action: action) {
             Image(systemName: systemName)
                 .font(AppFonts.controlButton)
-                .padding()
-                .background(color.opacity(0.9))
                 .foregroundColor(foreground)
-                .clipShape(Circle())
+                .frame(width: 44, height: 44)
+                .background(
+                    Circle()
+                        .fill(color)
+                )
         }
+        .buttonStyle(.plain)
     }
 }
 
@@ -36,5 +39,5 @@ struct ControlButton: View {
         }
     }
     .padding()
-    .background(Color.gray.opacity(0.2))
+    .background(AppColors.surfaceSecondary)
 }

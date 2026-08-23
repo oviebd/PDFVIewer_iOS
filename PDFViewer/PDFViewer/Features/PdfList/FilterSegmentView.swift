@@ -81,6 +81,7 @@ struct FilterSegmentView: View {
                         )
                     }
                 }
+                .buttonStyle(.plain)
             }
             .padding(.horizontal, AppSpacing.md)
             .padding(.vertical, AppSpacing.sm)
@@ -112,6 +113,7 @@ struct FilterPillWithCount: View {
                         .stroke(isSelected ? Color.clear : color.opacity(0.5), lineWidth: AppSpacing.borderThick)
                 )
         }
+        .buttonStyle(.plain)
         .animation(.easeInOut(duration: 0.2), value: isSelected)
     }
 }

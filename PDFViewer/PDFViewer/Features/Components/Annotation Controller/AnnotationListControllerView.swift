@@ -25,19 +25,20 @@ struct AnnotationListControllerView: View {
     }
 
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 0) {
             ForEach(annotationSettingItems, id: \.self) { tool in
                 if tool.annotationTool != .none {
                     SingleAnnotationItemView(
                         itemAnnotationSetting: tool,
                         onDrawingToolSelected: { tappedTool in
-                             onDrawingToolSelected?(tappedTool)
+                            onDrawingToolSelected?(tappedTool)
                         },
                         onPalettePressed: onPalettePressed
                     )
                 }
             }
         }
+        .frame(height: AnnotationToolbarLayout.segmentHeight, alignment: .center)
     }
 }
 

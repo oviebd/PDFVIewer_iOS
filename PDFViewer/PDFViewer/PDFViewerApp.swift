@@ -28,6 +28,7 @@ struct PDFViewerApp: App {
         // Configure RevenueCat with your API key
         Purchases.logLevel = .debug
         Purchases.configure(withAPIKey: "appl_hTkThEhhBtjUIaoxvBBDntjsxmU")
+        SolidChrome.configureAppearance()
     }
 
     var body: some Scene {

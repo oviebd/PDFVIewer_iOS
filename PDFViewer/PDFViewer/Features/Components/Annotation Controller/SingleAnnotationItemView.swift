@@ -15,33 +15,38 @@ struct SingleAnnotationItemView: View {
     var onDrawingToolSelected: ((PDFAnnotationSetting) -> Void)?
     var onPalettePressed: ((PDFAnnotationSetting) -> Void)?
 
-    var isSelected: Bool {
+    private var isSelected: Bool {
         drawingToolManager.selectePdfdSetting == itemAnnotationSetting
     }
 
     var body: some View {
-        HStack(spacing: 8) {
-            Button(action: {
-                onDrawingToolSelected?(itemAnnotationSetting)
-            }) {
-                ZStack {
-                    if isSelected {
-                        RoundedRectangle(cornerRadius: 12)
-                            .fill(Color(red: 255/255, green: 87/255, blue: 34/255)) // Orange-red color from image
-                            .frame(width: 44, height: 44)
-                            .shadow(color: Color(red: 255/255, green: 87/255, blue: 34/255).opacity(0.3), radius: 8, x: 0, y: 4)
-                    }
-                    
-                    Image(systemName: itemAnnotationSetting.annotationTool.iconName)
-                        .font(.system(size: 20, weight: .medium))
-                        .foregroundColor(isSelected ? .white : Color(red: 0.2, green: 0.25, blue: 0.35))
+        Button {
+            onDrawingToolSelected?(itemAnnotationSetting)
+        } label: {
+            ZStack {
+                if isSelected {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(Color(red: 255 / 255, green: 87 / 255, blue: 34 / 255))
+                        .frame(
+                            width: AnnotationToolbarLayout.buttonSize,
+                            height: AnnotationToolbarLayout.buttonSize
+                        )
                 }
-                .frame(width: 44, height: 44)
-                .scaleEffect(isSelected ? 1.05 : 1.0)
-                .animation(.spring(response: 0.3, dampingFraction: 0.6), value: isSelected)
+
+                Image(systemName: itemAnnotationSetting.annotationTool.iconName)
+                    .font(.system(size: 20, weight: .medium))
+                    .foregroundColor(
+                        isSelected ? .white : Color(red: 0.2, green: 0.25, blue: 0.35)
+                    )
             }
         }
-        .padding(2)
+        .frame(
+            width: AnnotationToolbarLayout.buttonSize,
+            height: AnnotationToolbarLayout.buttonSize,
+            alignment: .center
+        )
+        .contentShape(Rectangle())
+        .buttonStyle(.plain)
     }
 
     func isExpandable() -> Bool {
@@ -53,7 +58,6 @@ struct SingleAnnotationItemView: View {
     }
 }
 
-//
 #Preview {
     SingleAnnotationItemView(itemAnnotationSetting: .dummyData())
         .environmentObject(DrawingToolManager.dummyData())

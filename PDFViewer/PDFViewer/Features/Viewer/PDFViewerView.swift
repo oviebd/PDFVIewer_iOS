@@ -158,25 +158,29 @@ extension PDFViewerView {
                 topBarOverlay
                     .transition(.move(edge: .top).combined(with: .opacity))
 
-                Spacer()
+                Spacer(minLength: 0)
+                    .allowsHitTesting(false)
 
-                floatingButtons
+                HStack {
+                    Spacer(minLength: 0)
+                        .allowsHitTesting(false)
+                    floatingButtons
+                }
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .allowsHitTesting(viewModel.showControls)
     }
 }
 
 extension PDFViewerView {
     var floatingButtons: some View {
-        HStack {
-            Spacer()
-            VStack(spacing: AppSpacing.md) {
-                ControlButton(systemName: AppImages.zoomOut, action: viewModel.zoomOut)
-                ControlButton(systemName: AppImages.zoomIn, action: viewModel.zoomIn)
-            }
+        VStack(spacing: AppSpacing.md) {
+            ControlButton(systemName: AppImages.zoomOut, action: viewModel.zoomOut)
+            ControlButton(systemName: AppImages.zoomIn, action: viewModel.zoomIn)
         }
-        .padding()
-        .padding(.bottom, 100)
+        .padding(.trailing, AppSpacing.md)
+        .padding(.bottom, AnnotationToolbarLayout.reservedBottomHeight)
     }
 
     var topBarOverlay: some View {
@@ -186,7 +190,9 @@ extension PDFViewerView {
                     Image(systemName: AppImages.back)
                         .font(AppFonts.iconMedium)
                         .foregroundColor(AppColors.primary)
+                        .frame(width: 44, height: 44)
                 }
+                .buttonStyle(.plain)
 
                 Spacer()
 
@@ -207,42 +213,27 @@ extension PDFViewerView {
                             .font(AppFonts.caption)
                             .foregroundColor(AppColors.textTertiary)
                     }
+                    .buttonStyle(.plain)
                 }
                 .padding(.horizontal, AppSpacing.xxxl)
 
                 Spacer()
 
-                HStack(spacing: AppSpacing.md) {
-                    Button {
+                HStack(spacing: AppSpacing.xs) {
+                    topBarIconButton(systemName: AppImages.ai) {
                         viewModel.showAIAssistant = true
-                    } label: {
-                        Image(systemName: AppImages.ai)
-                            .font(AppFonts.iconMedium)
-                            .foregroundColor(AppColors.textPrimary)
                     }
 
-                    Button {
+                    topBarIconButton(systemName: AppImages.search) {
                         viewModel.openAIRoute(.search)
-                    } label: {
-                        Image(systemName: AppImages.search)
-                            .font(AppFonts.iconMedium)
-                            .foregroundColor(AppColors.textPrimary)
                     }
 
-                    Button {
+                    topBarIconButton(systemName: AppImages.download) {
                         viewModel.annotationViewModel.exportPdf()
-                    } label: {
-                        Image(systemName: AppImages.download)
-                            .font(AppFonts.iconMedium)
-                            .foregroundColor(AppColors.textPrimary)
                     }
 
-                    Button {
+                    topBarIconButton(systemName: AppImages.brightness) {
                         viewModel.showBrightnessControls = true
-                    } label: {
-                        Image(systemName: AppImages.brightness)
-                            .font(AppFonts.iconMedium)
-                            .foregroundColor(AppColors.textPrimary)
                     }
 
                     Menu {
@@ -256,16 +247,31 @@ extension PDFViewerView {
                         Image(systemName: AppImages.more)
                             .font(AppFonts.iconMedium)
                             .foregroundColor(AppColors.textPrimary)
+                            .frame(width: 44, height: 44)
                     }
+                    .buttonStyle(.plain)
                 }
             }
-            .padding()
+            .padding(.horizontal, AppSpacing.sm)
+            .padding(.vertical, AppSpacing.xs)
             .background(
-                AppColors.overlayBackground
+                AppColors.surface
                     .ignoresSafeArea(edges: .top)
-                    .shadow(color: AppColors.shadowLight, radius: 2, x: 0, y: 1)
             )
+            .overlay(alignment: .bottom) {
+                Divider()
+            }
         }
+    }
+
+    private func topBarIconButton(systemName: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: systemName)
+                .font(AppFonts.iconMedium)
+                .foregroundColor(AppColors.textPrimary)
+                .frame(width: 44, height: 44)
+        }
+        .buttonStyle(.plain)
     }
 }
 
@@ -282,9 +288,8 @@ extension PDFViewerView {
                         .foregroundColor(AppColors.textPrimary)
                         .padding(.horizontal, AppSpacing.xs)
                         .padding(.vertical, AppSpacing.xxs)
-                        .background(AppColors.overlayBackground.opacity(0.9))
+                        .background(AppColors.surface)
                         .cornerRadius(AppSpacing.cornerRadiusSM)
-                        .shadow(radius: 3)
                 }
 
                 Spacer()
