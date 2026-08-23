@@ -33,7 +33,7 @@ struct CustomSliderView: View {
                         .resizable()
                         .aspectRatio(contentMode: .fit)
                         .frame(width: 30, height: 30)
-                        .foregroundColor(.gray)
+                        .foregroundColor(AppColors.textTertiary)
 
                     // Foreground filled icon
                     Image(systemName: iconName)

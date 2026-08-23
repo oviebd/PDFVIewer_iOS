@@ -18,7 +18,7 @@ struct PDFImportView: View {
                     VStack(spacing: 16) {
                         ZStack {
                             Circle()
-                                .stroke(Color.blue.opacity(0.1), lineWidth: 8)
+                                .stroke(AppColors.primary.opacity(0.15), lineWidth: 8)
                                 .frame(width: 80, height: 80)
                             
                             ProgressView()
@@ -33,7 +33,7 @@ struct PDFImportView: View {
                             
                             Text("\(viewModel.successCount) of \(viewModel.totalCount) completed")
                                 .font(.subheadline)
-                                .foregroundColor(.secondary)
+                                .foregroundColor(AppColors.textSecondary)
                         }
                     }
                     .padding(.vertical, 32)
@@ -43,8 +43,8 @@ struct PDFImportView: View {
                     VStack(spacing: 12) {
                         Image(systemName: "checkmark.circle.fill")
                             .font(.system(size: 64))
-                            .foregroundColor(.green)
-                            .shadow(color: .green.opacity(0.2), radius: 10, x: 0, y: 5)
+                            .foregroundColor(AppColors.success)
+                            .shadow(color: AppColors.success.opacity(0.2), radius: 10, x: 0, y: 5)
                         
                         VStack(spacing: 4) {
                             Text("Import Complete")
@@ -52,7 +52,7 @@ struct PDFImportView: View {
                             
                             Text("Successfully imported \(viewModel.successCount) out of \(viewModel.totalCount) files")
                                 .font(.subheadline)
-                                .foregroundColor(.secondary)
+                                .foregroundColor(AppColors.textSecondary)
                         }
                     }
                     .padding(.vertical, 32)
@@ -62,8 +62,8 @@ struct PDFImportView: View {
                     VStack(spacing: 12) {
                         Image(systemName: "xmark.circle.fill")
                             .font(.system(size: 64))
-                            .foregroundColor(.orange)
-                            .shadow(color: .orange.opacity(0.2), radius: 10, x: 0, y: 5)
+                            .foregroundColor(AppColors.warning)
+                            .shadow(color: AppColors.warning.opacity(0.2), radius: 10, x: 0, y: 5)
                         
                         VStack(spacing: 4) {
                             Text("Import Cancelled")
@@ -71,7 +71,7 @@ struct PDFImportView: View {
                             
                             Text("Import stopped after \(viewModel.successCount) files")
                                 .font(.subheadline)
-                                .foregroundColor(.secondary)
+                                .foregroundColor(AppColors.textSecondary)
                         }
                     }
                     .padding(.vertical, 32)
@@ -85,11 +85,11 @@ struct PDFImportView: View {
                     HStack(spacing: 12) {
                         ZStack {
                             RoundedRectangle(cornerRadius: 8)
-                                .fill(Color.gray.opacity(0.1))
+                                .fill(AppColors.buttonBackground)
                                 .frame(width: 40, height: 40)
                             
                             Image(systemName: "doc.fill")
-                                .foregroundColor(.blue.opacity(0.6))
+                                .foregroundColor(AppColors.primary.opacity(0.75))
                         }
                         
                         VStack(alignment: .leading, spacing: 2) {
@@ -101,19 +101,19 @@ struct PDFImportView: View {
                             if case let .failed(error) = item.status {
                                 Text(error)
                                     .font(.caption)
-                                    .foregroundColor(.red)
+                                    .foregroundColor(AppColors.error)
                             } else if item.status == .duplicate {
                                 Text("Already in Library")
                                     .font(.caption)
-                                    .foregroundColor(.orange)
+                                    .foregroundColor(AppColors.warning)
                             } else if item.status == .pending {
                                 Text("Waiting...")
                                     .font(.caption)
-                                    .foregroundColor(.secondary)
+                                    .foregroundColor(AppColors.textSecondary)
                             } else if item.status == .success {
                                 Text("Success")
                                     .font(.caption)
-                                    .foregroundColor(.green)
+                                    .foregroundColor(AppColors.success)
                             }
                         }
                         
@@ -137,16 +137,16 @@ struct PDFImportView: View {
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
                     if viewModel.isImporting {
-                        Button("Cancel") {
+                        Button(AppStrings.Navigation.cancel) {
                             viewModel.cancelImport()
                         }
-                        .foregroundColor(.red)
+                        .foregroundColor(AppColors.error)
                     }
                 }
                 
                 ToolbarItem(placement: .navigationBarTrailing) {
                     if viewModel.isCompleted || viewModel.isCancelled {
-                        Button("Done") {
+                        Button(AppStrings.Navigation.done) {
                             dismiss()
                         }
                         .fontWeight(.bold)

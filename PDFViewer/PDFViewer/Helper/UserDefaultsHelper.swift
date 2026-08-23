@@ -17,6 +17,7 @@ final class UserDefaultsHelper {
     // MARK: - Keys
     private let readingModeKey = "savedReadingMode"
     private let brightnessKey = "savedBrightness"
+    private let themePreferenceKey = "savedThemePreference"
 
     // MARK: - Reading Mode (String)
     var savedReadingMode: String? {
@@ -36,6 +37,16 @@ final class UserDefaultsHelper {
         }
         set {
             UserDefaults.standard.set(Double(newValue), forKey: brightnessKey)
+        }
+    }
+
+    // MARK: - Theme Preference (String)
+    var savedThemePreference: String {
+        get {
+            UserDefaults.standard.string(forKey: themePreferenceKey) ?? ThemePreference.system.rawValue
+        }
+        set {
+            UserDefaults.standard.setValue(newValue, forKey: themePreferenceKey)
         }
     }
 }

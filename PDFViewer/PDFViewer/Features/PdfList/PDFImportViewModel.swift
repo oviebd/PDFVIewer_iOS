@@ -28,11 +28,11 @@ enum ImportStatus: Equatable {
     
     var iconColor: Color {
         switch self {
-        case .pending: return .gray
-        case .importing: return .blue
-        case .success: return .green
-        case .failed: return .red
-        case .duplicate: return .orange
+        case .pending: return AppColors.inactive
+        case .importing: return AppColors.primary
+        case .success: return AppColors.success
+        case .failed: return AppColors.error
+        case .duplicate: return AppColors.warning
         }
     }
 }

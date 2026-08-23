@@ -7,32 +7,75 @@
 
 import SwiftUI
 
+enum ThemePreference: String, CaseIterable, Identifiable {
+    case system
+    case light
+    case dark
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .system: return AppStrings.Settings.themeSystem
+        case .light: return AppStrings.Settings.themeLight
+        case .dark: return AppStrings.Settings.themeDark
+        }
+    }
+
+    var subtitle: String {
+        switch self {
+        case .system: return AppStrings.Settings.themeSystemSubtitle
+        case .light: return AppStrings.Settings.themeLightSubtitle
+        case .dark: return AppStrings.Settings.themeDarkSubtitle
+        }
+    }
+}
+
 /// Main theme manager that provides access to all design tokens.
 /// Use as an `@EnvironmentObject` throughout the app.
 final class AppTheme: ObservableObject {
-    @Published var colorScheme: ColorScheme = .light
-    
-    static let shared = AppTheme()
-    
-    init() {
-        // Detect system appearance on init
-        if UITraitCollection.current.userInterfaceStyle == .dark {
-            colorScheme = .dark
+    @Published var themePreference: ThemePreference {
+        didSet {
+            UserDefaultsHelper.shared.savedThemePreference = themePreference.rawValue
+            syncColorScheme()
         }
     }
-    
+
+    @Published private(set) var colorScheme: ColorScheme = .light
+
+    static let shared = AppTheme()
+
+    init() {
+        let saved = UserDefaultsHelper.shared.savedThemePreference
+        themePreference = ThemePreference(rawValue: saved) ?? .system
+        syncColorScheme()
+    }
+
     var isDarkMode: Bool {
         colorScheme == .dark
     }
-    
-    /// Toggle between light and dark mode
-    func toggleTheme() {
-        colorScheme = colorScheme == .light ? .dark : .light
+
+    var preferredColorScheme: ColorScheme? {
+        switch themePreference {
+        case .system: return nil
+        case .light: return .light
+        case .dark: return .dark
+        }
     }
-    
-    /// Set specific color scheme
-    func setTheme(_ scheme: ColorScheme) {
-        colorScheme = scheme
+
+    func setThemePreference(_ preference: ThemePreference) {
+        themePreference = preference
+    }
+
+    private func syncColorScheme() {
+        switch themePreference {
+        case .system:
+            colorScheme = UITraitCollection.current.userInterfaceStyle == .dark ? .dark : .light
+        case .light:
+            colorScheme = .light
+        case .dark:
+            colorScheme = .dark
+        }
     }
 }
 

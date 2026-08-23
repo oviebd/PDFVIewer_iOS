@@ -28,10 +28,20 @@ enum AppColors {
         Color(.tertiarySystemBackground)
     }
     
-    /// Custom light gray surface (for toolbars, etc.)
+    /// Elevated surface for toolbars and import headers
     static var surfaceLight: Color {
         Color(light: Color(red: 0.96, green: 0.97, blue: 0.98),
-              dark: Color(red: 0.15, green: 0.15, blue: 0.18))
+              dark: Color(red: 0.20, green: 0.20, blue: 0.22))
+    }
+
+    /// Unselected filter pill background
+    static var pillUnselectedBackground: Color {
+        Color(.tertiarySystemBackground)
+    }
+
+    /// Unselected filter pill border
+    static var pillUnselectedBorder: Color {
+        Color(.separator).opacity(0.6)
     }
     
     // MARK: - Brand Colors
@@ -43,17 +53,17 @@ enum AppColors {
     
     /// Secondary/accent color
     static var accent: Color {
-        Color.blue
+        Color(.systemBlue)
     }
     
     /// Success color
     static var success: Color {
-        Color.green
+        Color(.systemGreen)
     }
     
     /// Warning color
     static var warning: Color {
-        Color.orange
+        Color(.systemOrange)
     }
     
     /// Error/destructive color
@@ -104,12 +114,28 @@ enum AppColors {
     static var placeholder: Color {
         Color(.systemGray3)
     }
+
+    /// Secondary button background (cancel, neutral actions)
+    static var secondaryButtonBackground: Color {
+        Color(.quaternarySystemFill)
+    }
+
+    /// Subtle tinted circle behind alert/premium icons
+    static var iconBadgeBackground: Color {
+        Color(light: Color(.systemBlue).opacity(0.12),
+              dark: Color(.systemBlue).opacity(0.22))
+    }
+
+    /// Modal scrim overlay
+    static var scrim: Color {
+        Color.black.opacity(0.4)
+    }
     
     // MARK: - Filter/Folder Colors
     
-    static var filterAll: Color { .blue }
-    static var filterFavorite: Color { .red }
-    static var filterRecent: Color { .green }
+    static var filterAll: Color { Color(.systemBlue) }
+    static var filterFavorite: Color { Color(.systemRed) }
+    static var filterRecent: Color { Color(.systemGreen) }
     
     /// Colors for custom folders (cycles through)
     static let folderColors: [Color] = [
@@ -123,15 +149,18 @@ enum AppColors {
     // MARK: - Shadow Colors
     
     static var shadowLight: Color {
-        Color.black.opacity(0.08)
+        Color(light: Color.black.opacity(0.08),
+              dark: Color.white.opacity(0.05))
     }
     
     static var shadowMedium: Color {
-        Color.black.opacity(0.15)
+        Color(light: Color.black.opacity(0.15),
+              dark: Color.white.opacity(0.08))
     }
     
     static var shadowHeavy: Color {
-        Color.black.opacity(0.3)
+        Color(light: Color.black.opacity(0.3),
+              dark: Color.white.opacity(0.12))
     }
     
     // MARK: - Toast/Overlay
@@ -158,11 +187,26 @@ enum AppColors {
     // MARK: - Gradient Colors
     
     static var primaryGradient: [Color] {
-        [Color.blue, Color.blue.opacity(0.8)]
+        [primary, primary.opacity(0.85)]
+    }
+
+    static var premiumGradient: [Color] {
+        [primary, primary.opacity(0.85)]
     }
     
     static var thumbnailGradient: [Color] {
         [Color(.systemGray6), Color(.systemGray5)]
+    }
+
+    // MARK: - Toolbar / Annotation Tools
+
+    static var toolSelected: Color {
+        Color(light: Color(red: 1.0, green: 0.34, blue: 0.13),
+              dark: Color(red: 1.0, green: 0.45, blue: 0.25))
+    }
+
+    static var toolUnselected: Color {
+        Color(.secondaryLabel)
     }
     
     // MARK: - Annotation Colors
@@ -174,7 +218,8 @@ enum AppColors {
     // MARK: - Disabled state
     
     static var disabledToolColor: Color {
-        Color(red: 0.2, green: 0.25, blue: 0.35).opacity(0.3)
+        Color(light: Color(red: 0.2, green: 0.25, blue: 0.35).opacity(0.3),
+              dark: Color(.secondaryLabel).opacity(0.35))
     }
 }
 

@@ -24,6 +24,9 @@ enum AppImages {
     
     /// Download/import
     static let download = "square.and.arrow.down"
+
+    /// Settings gear
+    static let settings = "gearshape"
     
     // MARK: - Documents
     

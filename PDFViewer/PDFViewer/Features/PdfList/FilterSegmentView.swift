@@ -106,11 +106,11 @@ struct FilterPillWithCount: View {
                 .padding(.vertical, AppSpacing.xs)
                 .background(
                     Capsule()
-                        .fill(isSelected ? color : AppColors.background)
+                        .fill(isSelected ? color : AppColors.pillUnselectedBackground)
                 )
                 .overlay(
                     Capsule()
-                        .stroke(isSelected ? Color.clear : color.opacity(0.5), lineWidth: AppSpacing.borderThick)
+                        .stroke(isSelected ? Color.clear : AppColors.pillUnselectedBorder, lineWidth: AppSpacing.borderThick)
                 )
         }
         .buttonStyle(.plain)

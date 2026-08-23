@@ -35,9 +35,141 @@ extension View {
             .toolbarBackground(.visible, for: .navigationBar)
     }
 
+    /// Hides the system navigation bar so a custom overlay can use a normal-height top bar.
+    func hiddenNavigationChrome() -> some View {
+        navigationTitle("")
+            .navigationBarTitleDisplayMode(.inline)
+            .navigationBarBackButtonHidden(true)
+            .toolbar(.hidden, for: .navigationBar)
+            .background {
+                NavigationBarVisibilityController(isHidden: true)
+                    .frame(width: 0, height: 0)
+                    .allowsHitTesting(false)
+            }
+    }
+
     /// Prevents SwiftUI from adding default glass button chrome on iOS 26+.
     func solidButtonChrome() -> some View {
         buttonStyle(.plain)
+    }
+}
+
+/// Reads the window's top safe-area inset (status bar / Dynamic Island) so custom chrome
+/// can ignore extra NavigationStack padding that differs between simulator and device.
+struct WindowTopSafeAreaReader: UIViewRepresentable {
+    var onChange: (CGFloat) -> Void
+
+    static var currentTopInset: CGFloat {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let window = scenes.first?.keyWindow ?? scenes.first?.windows.first
+        return window?.safeAreaInsets.top ?? 0
+    }
+
+    func makeUIView(context: Context) -> UIView {
+        let view = ReportingView()
+        view.onChange = onChange
+        view.isUserInteractionEnabled = false
+        view.backgroundColor = .clear
+        return view
+    }
+
+    func updateUIView(_ uiView: UIView, context: Context) {
+        (uiView as? ReportingView)?.onChange = onChange
+        (uiView as? ReportingView)?.report()
+    }
+
+    private final class ReportingView: UIView {
+        var onChange: ((CGFloat) -> Void)?
+        private var lastReportedTop: CGFloat = -1
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            report()
+        }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            report()
+        }
+
+        override func safeAreaInsetsDidChange() {
+            super.safeAreaInsetsDidChange()
+            report()
+        }
+
+        func report() {
+            let top = window?.safeAreaInsets.top ?? safeAreaInsets.top
+            guard top != lastReportedTop else { return }
+            lastReportedTop = top
+            DispatchQueue.main.async { [onChange] in
+                onChange?(top)
+            }
+        }
+    }
+}
+
+/// Forces the UIKit navigation bar hidden. SwiftUI's toolbar modifiers can still leave
+/// extra top inset on iOS 18/26, especially when the parent stack is searchable.
+private struct NavigationBarVisibilityController: UIViewControllerRepresentable {
+    var isHidden: Bool
+
+    func makeUIViewController(context: Context) -> Controller {
+        Controller()
+    }
+
+    func updateUIViewController(_ uiViewController: Controller, context: Context) {
+        uiViewController.isBarHidden = isHidden
+        uiViewController.apply()
+    }
+
+    final class Controller: UIViewController {
+        var isBarHidden = true
+
+        override func viewWillAppear(_ animated: Bool) {
+            super.viewWillAppear(animated)
+            apply()
+        }
+
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            apply()
+        }
+
+        override func viewDidLayoutSubviews() {
+            super.viewDidLayoutSubviews()
+            apply()
+        }
+
+        override func viewWillDisappear(_ animated: Bool) {
+            super.viewWillDisappear(animated)
+            if isMovingFromParent {
+                enclosingNavigationController?.setNavigationBarHidden(false, animated: animated)
+            }
+        }
+
+        func apply() {
+            guard let navigationController = enclosingNavigationController,
+                  navigationController.isNavigationBarHidden != isBarHidden else { return }
+            navigationController.setNavigationBarHidden(isBarHidden, animated: false)
+        }
+
+        private var enclosingNavigationController: UINavigationController? {
+            if let navigationController { return navigationController }
+            if let parentNav = parent?.navigationController { return parentNav }
+
+            var responder: UIResponder? = view
+            while let current = responder {
+                if let navigationController = current as? UINavigationController {
+                    return navigationController
+                }
+                if let viewController = current as? UIViewController,
+                   let navigationController = viewController.navigationController {
+                    return navigationController
+                }
+                responder = current.next
+            }
+            return nil
+        }
     }
 }
 

@@ -9,6 +9,7 @@ import SwiftUI
 
 enum PDFNavigationRoute: Hashable {
     case viewer(PDFModelData)
+    case settings
 }
 
 struct PDFListView: View {
@@ -118,13 +119,15 @@ struct PDFListView: View {
             }
             .navigationTitle(AppStrings.Navigation.library)
             .navigationBarTitleDisplayMode(.inline)
-            .searchable(text: $viewModel.searchText, prompt: AppStrings.PDFList.searchPrompt)
+            .librarySearchable(enabled: navigationPath.isEmpty, text: $viewModel.searchText)
             .background(AppColors.background.ignoresSafeArea())
             .solidNavigationChrome()
             .navigationDestination(for: PDFNavigationRoute.self) { route in
                 switch route {
                 case let .viewer(pdf):
                     PDFViewerView(pdfFile: pdf)
+                case .settings:
+                    SettingsView()
                 }
             }
             .toolbar {
@@ -144,6 +147,13 @@ struct PDFListView: View {
                         }
                     }
                 } else {
+                    ToolbarItem(placement: .navigationBarLeading) {
+                        Button {
+                            navigationPath.append(PDFNavigationRoute.settings)
+                        } label: {
+                            Image(systemName: AppImages.settings)
+                        }
+                    }
                     ToolbarItem(placement: .navigationBarTrailing) {
                         Button(action: { 
                             if subscriptionVM.canImportMorePDFs(currentCount: viewModel.allPdfModels.count) {
@@ -343,9 +353,13 @@ struct PDFListContentView: View {
     }
 }
 
-
-
-
-
-
-
+private extension View {
+    @ViewBuilder
+    func librarySearchable(enabled: Bool, text: Binding<String>) -> some View {
+        if enabled {
+            searchable(text: text, prompt: AppStrings.PDFList.searchPrompt)
+        } else {
+            self
+        }
+    }
+}

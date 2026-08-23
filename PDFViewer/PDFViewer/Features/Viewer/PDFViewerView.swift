@@ -14,6 +14,7 @@ struct PDFViewerView: View {
     @EnvironmentObject var drawingToolManager: DrawingToolManager
     @StateObject private var viewModel: PDFViewerViewModel
     @StateObject private var subscriptionVM = SubscriptionPlanViewModel()
+    @State private var windowTopInset: CGFloat = WindowTopSafeAreaReader.currentTopInset
 
     init(pdfFile: PDFModelData) {
         let store = try? PDFLocalDataStore()
@@ -56,7 +57,13 @@ struct PDFViewerView: View {
             // pageProgressText
         }
         .animation(.easeInOut(duration: 0.3), value: viewModel.showControls)
-
+        .background {
+            WindowTopSafeAreaReader { top in
+                if windowTopInset != top {
+                    windowTopInset = top
+                }
+            }
+        }
         .onAppear {
             viewModel.updateLastOpenedtime()
             viewModel.startTrackingProgress()
@@ -71,8 +78,7 @@ struct PDFViewerView: View {
             viewModel.unloadPdfData()
             drawingToolManager.selectePdfdSetting = .noneData()
         }
-
-        .navigationBarHidden(true)
+        .hiddenNavigationChrome()
 
         .sheet(isPresented: $viewModel.showBrightnessControls) {
             brightnessSettingsSheet
@@ -169,6 +175,7 @@ extension PDFViewerView {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .ignoresSafeArea(edges: .top)
         .allowsHitTesting(viewModel.showControls)
     }
 }
@@ -184,83 +191,79 @@ extension PDFViewerView {
     }
 
     var topBarOverlay: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Button(action: { dismiss() }) {
-                    Image(systemName: AppImages.back)
+        HStack {
+            Button(action: { dismiss() }) {
+                Image(systemName: AppImages.back)
+                    .font(AppFonts.iconMedium)
+                    .foregroundColor(AppColors.primary)
+                    .frame(width: 44, height: 44)
+            }
+            .buttonStyle(.plain)
+
+            Spacer()
+
+            VStack(spacing: AppSpacing.xxs) {
+                Text(viewModel.pdfData.title ?? AppStrings.PDFInfo.unknownFile)
+                    .font(AppFonts.headline)
+                    .foregroundColor(AppColors.textPrimary)
+                    .lineLimit(1)
+
+                Button {
+                    if SubscriptionManager.shared.isGoToPageAllowed {
+                        viewModel.showGoToPageDialog = true
+                    } else {
+                        subscriptionVM.showPremiumAlert(message: subscriptionVM.goToPageRestrictedMessage)
+                    }
+                } label: {
+                    Text(viewModel.pageProgressText)
+                        .font(AppFonts.caption)
+                        .foregroundColor(AppColors.textTertiary)
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.horizontal, AppSpacing.xxxl)
+
+            Spacer()
+
+            HStack(spacing: AppSpacing.xs) {
+                topBarIconButton(systemName: AppImages.ai) {
+                    viewModel.showAIAssistant = true
+                }
+
+                topBarIconButton(systemName: AppImages.search) {
+                    viewModel.openAIRoute(.search)
+                }
+
+                topBarIconButton(systemName: AppImages.download) {
+                    viewModel.annotationViewModel.exportPdf()
+                }
+
+                topBarIconButton(systemName: AppImages.brightness) {
+                    viewModel.showBrightnessControls = true
+                }
+
+                Menu {
+                    Menu(AppStrings.ReadingMode.title) {
+                        Button(AppStrings.ReadingMode.normal) { viewModel.onReadingModeChanged(readingMode: .normal) }
+                        Button(AppStrings.ReadingMode.sepia) { viewModel.onReadingModeChanged(readingMode: .sepia) }
+                        Button(AppStrings.ReadingMode.night) { viewModel.onReadingModeChanged(readingMode: .night) }
+                        Button(AppStrings.ReadingMode.eyeComfort) { viewModel.onReadingModeChanged(readingMode: .eyeComfort) }
+                    }
+                } label: {
+                    Image(systemName: AppImages.more)
                         .font(AppFonts.iconMedium)
-                        .foregroundColor(AppColors.primary)
+                        .foregroundColor(AppColors.textPrimary)
                         .frame(width: 44, height: 44)
                 }
                 .buttonStyle(.plain)
-
-                Spacer()
-
-                VStack(spacing: AppSpacing.xxs) {
-                    Text(viewModel.pdfData.title ?? AppStrings.PDFInfo.unknownFile)
-                        .font(AppFonts.headline)
-                        .foregroundColor(AppColors.textPrimary)
-                        .lineLimit(1)
-
-                    Button {
-                        if SubscriptionManager.shared.isGoToPageAllowed {
-                            viewModel.showGoToPageDialog = true
-                        } else {
-                            subscriptionVM.showPremiumAlert(message: subscriptionVM.goToPageRestrictedMessage)
-                        }
-                    } label: {
-                        Text(viewModel.pageProgressText)
-                            .font(AppFonts.caption)
-                            .foregroundColor(AppColors.textTertiary)
-                    }
-                    .buttonStyle(.plain)
-                }
-                .padding(.horizontal, AppSpacing.xxxl)
-
-                Spacer()
-
-                HStack(spacing: AppSpacing.xs) {
-                    topBarIconButton(systemName: AppImages.ai) {
-                        viewModel.showAIAssistant = true
-                    }
-
-                    topBarIconButton(systemName: AppImages.search) {
-                        viewModel.openAIRoute(.search)
-                    }
-
-                    topBarIconButton(systemName: AppImages.download) {
-                        viewModel.annotationViewModel.exportPdf()
-                    }
-
-                    topBarIconButton(systemName: AppImages.brightness) {
-                        viewModel.showBrightnessControls = true
-                    }
-
-                    Menu {
-                        Menu(AppStrings.ReadingMode.title) {
-                            Button(AppStrings.ReadingMode.normal) { viewModel.onReadingModeChanged(readingMode: .normal) }
-                            Button(AppStrings.ReadingMode.sepia) { viewModel.onReadingModeChanged(readingMode: .sepia) }
-                            Button(AppStrings.ReadingMode.night) { viewModel.onReadingModeChanged(readingMode: .night) }
-                            Button(AppStrings.ReadingMode.eyeComfort) { viewModel.onReadingModeChanged(readingMode: .eyeComfort) }
-                        }
-                    } label: {
-                        Image(systemName: AppImages.more)
-                            .font(AppFonts.iconMedium)
-                            .foregroundColor(AppColors.textPrimary)
-                            .frame(width: 44, height: 44)
-                    }
-                    .buttonStyle(.plain)
-                }
             }
-            .padding(.horizontal, AppSpacing.sm)
-            .padding(.vertical, AppSpacing.xs)
-            .background(
-                AppColors.surface
-                    .ignoresSafeArea(edges: .top)
-            )
-            .overlay(alignment: .bottom) {
-                Divider()
-            }
+        }
+        .padding(.horizontal, AppSpacing.sm)
+        .frame(height: AppSpacing.toolbarHeight)
+        .padding(.top, windowTopInset)
+        .background(AppColors.surface)
+        .overlay(alignment: .bottom) {
+            Divider()
         }
     }
 

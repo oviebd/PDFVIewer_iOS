@@ -15,76 +15,61 @@ struct PremiumFeatureAlert: View {
     
     var body: some View {
         ZStack {
-            // Dimmed background
             Color.black.opacity(0.001)
                 .ignoresSafeArea()
                 .onTapGesture {
                     onCancel()
                 }
             
-            // Alert Card
             VStack(spacing: 20) {
-                // Icon
                 ZStack {
-//                    Circle()
-//                        .fill(
-//                            LinearGradient(
-//                                gradient: Gradient(colors: [Color.primaryPurple, Color.secondaryPurple]),
-//                                startPoint: .topLeading,
-//                                endPoint: .bottomTrailing
-//                            )
-//                        )
-//                        .frame(width: 70, height: 70)
-//                        .shadow(color: Color.primaryPurple.opacity(0.3), radius: 10, x: 0, y: 5)
-                    
+                    Circle()
+                        .fill(AppColors.iconBadgeBackground)
+                        .frame(width: 70, height: 70)
+
                     Image(systemName: "sparkles")
                         .font(.system(size: 32, weight: .semibold))
-                        .foregroundColor(.white)
+                        .foregroundColor(AppColors.primary)
                 }
                 .padding(.top, 8)
                 
-                // Title
                 Text(title)
                     .font(.title3)
                     .fontWeight(.bold)
                     .foregroundColor(AppColors.textPrimary)
                 
-                // Message
                 Text(message)
                     .font(.subheadline)
                     .foregroundColor(AppColors.textSecondary)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 16)
                 
-                // Buttons
                 HStack(spacing: 12) {
-                    // Cancel Button
                     Button(action: onCancel) {
-                        Text("Cancel")
+                        Text(AppStrings.Navigation.cancel)
                             .font(.headline)
                             .foregroundColor(AppColors.textPrimary)
                             .frame(maxWidth: .infinity)
                             .frame(height: 50)
-                            .background(Color.gray.opacity(0.15))
+                            .background(AppColors.secondaryButtonBackground)
                             .cornerRadius(14)
                     }
                     
-                    // Upgrade Button
                     Button(action: onUpgrade) {
                         Text("Upgrade")
                             .font(.headline)
-                            .foregroundColor(.white)
+                            .foregroundColor(AppColors.onPrimary)
                             .frame(maxWidth: .infinity)
                             .frame(height: 50)
                             .background(
                                 LinearGradient(
-                                    gradient: Gradient(colors: [Color.blue, Color.green]),
+                                    gradient: Gradient(colors: AppColors.premiumGradient),
                                     startPoint: .leading,
                                     endPoint: .trailing
                                 )
                             )
                             .cornerRadius(14)
-                            .shadow(color: Color.blue.opacity(0.3), radius: 6, x: 0, y: 3)
+                            .shadow(color: AppColors.primary.opacity(0.3), radius: 6, x: 0, y: 3)
                     }
                 }
                 .padding(.horizontal, 16)
@@ -93,7 +78,6 @@ struct PremiumFeatureAlert: View {
             .frame(maxWidth: 320)
             .background(AppColors.cardBackground)
             .cornerRadius(24)
-           // .shadow(color: AppColors.shadow, radius: 20, x: 0, y: 10)
             .padding(.horizontal, 40)
         }
     }
@@ -133,7 +117,7 @@ extension View {
 
 #Preview {
     ZStack {
-        Color.gray.opacity(0.2).ignoresSafeArea()
+        AppColors.background.ignoresSafeArea()
         
         PremiumFeatureAlert(
             title: "Premium Feature",

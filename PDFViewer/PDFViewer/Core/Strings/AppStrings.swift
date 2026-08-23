@@ -171,4 +171,32 @@ enum AppStrings {
         static let couldNotAccessResource = "Could not access security scoped resource."
         static let pickerCancelled = "Picker was cancelled."
     }
+
+    // MARK: - Settings
+
+    enum Settings {
+        static let title = "Settings"
+        static let appearance = "Appearance"
+        static let theme = "Theme"
+        static let themeSystem = "System"
+        static let themeLight = "Light"
+        static let themeDark = "Dark"
+        static let themeSystemSubtitle = "Follows your device setting"
+        static let themeLightSubtitle = "Always use light appearance"
+        static let themeDarkSubtitle = "Always use dark appearance"
+        static let subscription = "Subscription"
+        static let currentPlan = "Current Plan"
+        static let status = "Status"
+        static let upgradePlan = "Upgrade to Premium"
+        static let changePlan = "Change Plan"
+        static let restorePurchases = "Restore Purchases"
+        static let manageSubscription = "Manage Subscription"
+        static let restoring = "Restoring…"
+        static let restoreSuccess = "Purchases restored successfully."
+        static let restoreError = "Could not restore purchases. Please try again."
+        static let renewsOn = "Renews on"
+        static let expiresOn = "Expires on"
+        static let lifetimeAccess = "Lifetime access"
+        static let freePlan = "Free"
+    }
 }

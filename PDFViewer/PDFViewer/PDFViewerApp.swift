@@ -12,6 +12,7 @@ import RevenueCat
 @main
 struct PDFViewerApp: App {
     @StateObject private var drawingToolManager: DrawingToolManager
+    @StateObject private var appTheme = AppTheme.shared
 
   
     init() {
@@ -34,9 +35,12 @@ struct PDFViewerApp: App {
     var body: some Scene {
         WindowGroup {
             PDFListView()
-          //  PencilKitAnnotation()
-            .environmentObject(drawingToolManager)
-            .withAppTheme()
+                .environmentObject(drawingToolManager)
+                .environmentObject(appTheme)
+                .preferredColorScheme(appTheme.preferredColorScheme)
+                .onChange(of: appTheme.themePreference) { _ in
+                    SolidChrome.configureAppearance()
+                }
         }
     }
 }

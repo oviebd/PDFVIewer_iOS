@@ -26,7 +26,7 @@ struct SingleAnnotationItemView: View {
             ZStack {
                 if isSelected {
                     RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(Color(red: 255 / 255, green: 87 / 255, blue: 34 / 255))
+                        .fill(AppColors.toolSelected)
                         .frame(
                             width: AnnotationToolbarLayout.buttonSize,
                             height: AnnotationToolbarLayout.buttonSize
@@ -36,7 +36,7 @@ struct SingleAnnotationItemView: View {
                 Image(systemName: itemAnnotationSetting.annotationTool.iconName)
                     .font(.system(size: 20, weight: .medium))
                     .foregroundColor(
-                        isSelected ? .white : Color(red: 0.2, green: 0.25, blue: 0.35)
+                        isSelected ? AppColors.onPrimary : AppColors.toolUnselected
                     )
             }
         }
@@ -61,7 +61,7 @@ struct SingleAnnotationItemView: View {
 #Preview {
     SingleAnnotationItemView(itemAnnotationSetting: .dummyData())
         .environmentObject(DrawingToolManager.dummyData())
-        .background(Color.white)
+        .background(AppColors.background)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
 }
 
