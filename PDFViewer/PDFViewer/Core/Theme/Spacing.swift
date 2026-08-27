@@ -50,6 +50,12 @@ enum AppSpacing {
     
     /// 16pt - Large corner radius
     static let cornerRadiusLG: CGFloat = 16
+
+    /// 20pt - Extra large corner radius (cards, settings surfaces)
+    static let cornerRadiusXL: CGFloat = 20
+
+    /// Primary action button height
+    static let buttonHeight: CGFloat = 48
     
     // MARK: - Component Sizes
     

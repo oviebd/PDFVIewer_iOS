@@ -29,6 +29,22 @@ enum ThemePreference: String, CaseIterable, Identifiable {
         case .dark: return AppStrings.Settings.themeDarkSubtitle
         }
     }
+
+    var iconName: String {
+        switch self {
+        case .system: return AppImages.themeSystem
+        case .light: return AppImages.themeLight
+        case .dark: return AppImages.themeDark
+        }
+    }
+
+    var previewColorScheme: ColorScheme? {
+        switch self {
+        case .system: return nil
+        case .light: return .light
+        case .dark: return .dark
+        }
+    }
 }
 
 /// Main theme manager that provides access to all design tokens.

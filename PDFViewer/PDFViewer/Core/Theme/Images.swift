@@ -27,6 +27,27 @@ enum AppImages {
 
     /// Settings gear
     static let settings = "gearshape"
+
+    /// Theme: follow system
+    static let themeSystem = "circle.lefthalf.filled"
+
+    /// Theme: light
+    static let themeLight = "sun.max.fill"
+
+    /// Theme: dark
+    static let themeDark = "moon.fill"
+
+    /// Premium membership
+    static let crown = "crown.fill"
+
+    /// Restore purchases
+    static let restore = "arrow.clockwise"
+
+    /// Manage billing / subscription
+    static let creditCard = "creditcard"
+
+    /// Forward chevron
+    static let chevronRight = "chevron.right"
     
     // MARK: - Documents
     

@@ -1,5 +1,6 @@
 import SwiftUI
 import Combine
+import UIKit
 
 @MainActor
 final class SettingsViewModel: ObservableObject {
@@ -50,6 +51,11 @@ final class SettingsViewModel: ObservableObject {
 
         let prefix = willRenew ? AppStrings.Settings.renewsOn : AppStrings.Settings.expiresOn
         return "\(prefix) \(formatter.string(from: expirationDate))"
+    }
+
+    func openManageSubscription() {
+        guard let url = URL(string: "https://apps.apple.com/account/subscriptions") else { return }
+        UIApplication.shared.open(url)
     }
 
     func restorePurchases() {

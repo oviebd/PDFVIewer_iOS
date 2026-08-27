@@ -5,12 +5,16 @@ struct SettingsView: View {
     @StateObject private var viewModel = SettingsViewModel()
 
     var body: some View {
-        List {
-            appearanceSection
-            subscriptionSection
+        ScrollView {
+            VStack(spacing: AppSpacing.xl) {
+                appearanceSection
+                membershipSection
+                accountSection
+            }
+            .padding(.horizontal, AppSpacing.md)
+            .padding(.top, AppSpacing.sm)
+            .padding(.bottom, AppSpacing.xxxl)
         }
-        .listStyle(.insetGrouped)
-        .scrollContentBackground(.hidden)
         .background(AppColors.background.ignoresSafeArea())
         .navigationTitle(AppStrings.Settings.title)
         .navigationBarTitleDisplayMode(.inline)
@@ -31,73 +35,59 @@ struct SettingsView: View {
     }
 
     private var appearanceSection: some View {
-        Section {
-            Picker(AppStrings.Settings.theme, selection: themeBinding) {
-                ForEach(ThemePreference.allCases) { preference in
-                    Text(preference.displayName).tag(preference)
-                }
-            }
-            .pickerStyle(.segmented)
-            .listRowInsets(EdgeInsets(
-                top: AppSpacing.sm,
-                leading: AppSpacing.md,
-                bottom: AppSpacing.sm,
-                trailing: AppSpacing.md
-            ))
+        VStack(alignment: .leading, spacing: AppSpacing.sm) {
+            SettingsSectionHeader(title: AppStrings.Settings.appearance)
+
+            SettingsThemePicker(selection: themeBinding)
 
             Text(appTheme.themePreference.subtitle)
-                .font(AppFonts.subheadline)
+                .font(AppFonts.footnote)
                 .foregroundColor(AppColors.textSecondary)
-        } header: {
-            Text(AppStrings.Settings.appearance)
+                .padding(.horizontal, AppSpacing.xxs)
         }
     }
 
-    private var subscriptionSection: some View {
-        Section {
-            HStack {
-                Text(AppStrings.Settings.currentPlan)
-                Spacer()
-                Text(viewModel.currentPlanName)
-                    .foregroundColor(AppColors.textSecondary)
-            }
+    private var membershipSection: some View {
+        VStack(alignment: .leading, spacing: AppSpacing.sm) {
+            SettingsSectionHeader(title: AppStrings.Settings.subscription)
 
-            if let statusText = viewModel.statusText {
-                HStack {
-                    Text(AppStrings.Settings.status)
-                    Spacer()
-                    Text(statusText)
-                        .foregroundColor(AppColors.textSecondary)
-                        .multilineTextAlignment(.trailing)
+            SettingsMembershipCard(
+                isPremium: viewModel.isPremium,
+                planName: viewModel.currentPlanName,
+                statusText: viewModel.statusText,
+                actionTitle: viewModel.planActionTitle,
+                onAction: { viewModel.isShowingPaywall = true }
+            )
+        }
+    }
+
+    private var accountSection: some View {
+        VStack(alignment: .leading, spacing: AppSpacing.sm) {
+            SettingsSectionHeader(title: AppStrings.Settings.account)
+
+            VStack(spacing: 0) {
+                SettingsActionRow(
+                    icon: AppImages.restore,
+                    title: AppStrings.Settings.restorePurchases,
+                    isLoading: viewModel.isRestoring,
+                    showsDivider: viewModel.isPremium,
+                    action: { viewModel.restorePurchases() }
+                )
+
+                if viewModel.isPremium {
+                    SettingsActionRow(
+                        icon: AppImages.creditCard,
+                        title: AppStrings.Settings.manageSubscription,
+                        action: { viewModel.openManageSubscription() }
+                    )
                 }
             }
-
-            Button {
-                viewModel.isShowingPaywall = true
-            } label: {
-                Text(viewModel.planActionTitle)
-            }
-
-            Button {
-                viewModel.restorePurchases()
-            } label: {
-                HStack {
-                    Text(AppStrings.Settings.restorePurchases)
-                    if viewModel.isRestoring {
-                        Spacer()
-                        ProgressView()
-                    }
-                }
-            }
-            .disabled(viewModel.isRestoring)
-
-            if viewModel.isPremium {
-                Link(destination: URL(string: "https://apps.apple.com/account/subscriptions")!) {
-                    Text(AppStrings.Settings.manageSubscription)
-                }
-            }
-        } header: {
-            Text(AppStrings.Settings.subscription)
+            .background(AppColors.cardBackground)
+            .clipShape(RoundedRectangle(cornerRadius: AppSpacing.cornerRadiusXL, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: AppSpacing.cornerRadiusXL, style: .continuous)
+                    .stroke(AppColors.separator, lineWidth: AppSpacing.borderThin)
+            )
         }
     }
 
@@ -118,6 +108,18 @@ struct SettingsView: View {
                 }
             }
         )
+    }
+}
+
+private struct SettingsSectionHeader: View {
+    let title: String
+
+    var body: some View {
+        Text(title)
+            .font(AppFonts.captionBold)
+            .foregroundColor(AppColors.textSecondary)
+            .textCase(.uppercase)
+            .padding(.horizontal, AppSpacing.xxs)
     }
 }
 
