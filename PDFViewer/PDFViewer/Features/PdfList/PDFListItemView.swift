@@ -11,6 +11,7 @@ struct PDFListItemView: View {
     let pdf: PDFModelData
     let isMultiSelectMode: Bool
     let isSelected: Bool
+    var isUploadedToCloud: Bool = false
     let toggleFavorite: () -> Void
 
     var body: some View {
@@ -54,6 +55,18 @@ struct PDFListItemView: View {
                         lineWidth: AppSpacing.borderThin
                     )
             )
+            .overlay(alignment: .topLeading) {
+                if isUploadedToCloud {
+                    Image(systemName: AppImages.cloudDone)
+                        .font(AppFonts.caption)
+                        .foregroundColor(AppColors.success)
+                        .padding(AppSpacing.xxs)
+                        .background(AppColors.surface, in: Circle())
+                        .shadow(color: AppColors.shadowMedium, radius: AppSpacing.shadowRadiusLight, x: 0, y: 1)
+                        .padding(AppSpacing.xxs)
+                        .transition(.scale.combined(with: .opacity))
+                }
+            }
             .shadow(color: AppColors.shadowMedium, radius: AppSpacing.shadowRadiusMedium, x: 0, y: 3)
 
             // Info Section

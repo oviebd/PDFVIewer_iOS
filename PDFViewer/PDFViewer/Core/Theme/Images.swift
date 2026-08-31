@@ -48,6 +48,23 @@ enum AppImages {
 
     /// Forward chevron
     static let chevronRight = "chevron.right"
+
+    // MARK: - iCloud Sync
+
+    /// iCloud backup entry / generic cloud
+    static let cloud = "icloud"
+
+    /// Upload to iCloud
+    static let cloudUpload = "icloud.and.arrow.up"
+
+    /// Download / import from iCloud
+    static let cloudDownload = "icloud.and.arrow.down"
+
+    /// Row badge: document is backed up to iCloud
+    static let cloudDone = "checkmark.icloud.fill"
+
+    /// iCloud unavailable / signed out
+    static let cloudSlash = "icloud.slash"
     
     // MARK: - Documents
     

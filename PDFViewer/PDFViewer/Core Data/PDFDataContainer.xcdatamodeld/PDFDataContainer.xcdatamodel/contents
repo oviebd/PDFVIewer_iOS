@@ -19,10 +19,13 @@
     <entity name="PDFEntity" representedClassName="PDFEntity" syncable="YES" codeGenerationType="class">
         <attribute name="annotationData" optional="YES" attributeType="Binary"/>
         <attribute name="bookmarkData" attributeType="Binary"/>
+        <attribute name="cloudFileName" optional="YES" attributeType="String"/>
         <attribute name="isFavourite" optional="YES" attributeType="Boolean" usesScalarValueType="YES"/>
         <attribute name="key" attributeType="String"/>
         <attribute name="lastOpenedPage" optional="YES" attributeType="Integer 16" defaultValueString="0" usesScalarValueType="YES"/>
         <attribute name="lastOpenTime" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="remoteUpdatedAt" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="syncState" optional="YES" attributeType="String"/>
     </entity>
     <entity name="FolderEntity" representedClassName="FolderEntity" syncable="YES" codeGenerationType="class">
         <attribute name="id" attributeType="String" optional="NO"/>

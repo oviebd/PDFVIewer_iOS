@@ -48,6 +48,13 @@ final class PDFListViewModel: ObservableObject {
     @Published var isMultiSelectMode: Bool = false
     @Published var selectedPDFKeys: Set<String> = []
 
+    /// Keys of documents that have been backed up to iCloud (drives row badge).
+    @Published var uploadedKeys: Set<String> = []
+
+    /// Optional, property-injected source of cloud sync metadata. Nil in tests
+    /// and any context that doesn't wire up iCloud — all cloud code no-ops then.
+    var cloudMetadataStore: CloudSyncMetadataProviding?
+
     private var repository: PDFRepositoryProtocol
     private var cancellables = Set<AnyCancellable>()
 
@@ -58,11 +65,19 @@ final class PDFListViewModel: ObservableObject {
     init(repository: PDFRepositoryProtocol) {
         self.repository = repository
         loadFolders()
-        
+
         $searchText
             .dropFirst()
             .sink { [weak self] _ in
                 self?.applySelection()
+            }
+            .store(in: &cancellables)
+
+        // Reload when a cloud import/upload changes the library from elsewhere.
+        NotificationCenter.default.publisher(for: .pdfLibraryDidChange)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                self?.reloadLibrary()
             }
             .store(in: &cancellables)
     }
@@ -176,6 +191,7 @@ final class PDFListViewModel: ObservableObject {
         } else {
             refreshList()
         }
+        refreshCloudBadges()
     }
     
     func refreshList() {
@@ -192,6 +208,7 @@ final class PDFListViewModel: ObservableObject {
                 self?.allPdfModels = models.sorted(by: { $0.lastOpenTime ?? .distantPast > $1.lastOpenTime ?? .distantPast })
                 self?.applySelection()
                 self?.isLoaded = true
+                self?.refreshCloudBadges()
             }, receiveCompletion: { [weak self] completion in
                 self?.isLoading = false
                 if case let .failure(error) = completion {
@@ -204,6 +221,38 @@ final class PDFListViewModel: ObservableObject {
     func loadPDFsAndMarkLoaded() {
         loadPDFs()
             .sink(receiveCompletion: { _ in }, receiveValue: { _ in })
+            .store(in: &cancellables)
+    }
+
+    // MARK: - iCloud badges & external refresh
+
+    /// Re-reads which local documents are backed up to iCloud and updates the
+    /// row badges. No-ops when no cloud metadata store is wired up (e.g. tests).
+    func refreshCloudBadges() {
+        guard let cloudMetadataStore = cloudMetadataStore else { return }
+        cloudMetadataStore.fetchCloudStates()
+            .receive(on: DispatchQueue.main)
+            .sink(receiveCompletion: { _ in }, receiveValue: { [weak self] states in
+                let uploaded = states.compactMap { key, state in
+                    state.syncState == CloudSyncState.uploaded ? key : nil
+                }
+                self?.uploadedKeys = Set(uploaded)
+            })
+            .store(in: &cancellables)
+    }
+
+    /// Reloads the library after an external change (a cloud import/upload)
+    /// without flipping the full-screen loading state. Keeps the current
+    /// selection and refreshes badges.
+    func reloadLibrary() {
+        repository.retrieve()
+            .receive(on: DispatchQueue.main)
+            .sink(receiveCompletion: { _ in }, receiveValue: { [weak self] models in
+                guard let self = self else { return }
+                self.allPdfModels = models.sorted(by: { $0.lastOpenTime ?? .distantPast > $1.lastOpenTime ?? .distantPast })
+                self.applySelection()
+                self.refreshCloudBadges()
+            })
             .store(in: &cancellables)
     }
 

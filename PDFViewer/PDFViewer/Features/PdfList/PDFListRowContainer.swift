@@ -24,6 +24,7 @@ struct PDFListRowContainer: View {
             pdf: pdf,
             isMultiSelectMode: viewModel.isMultiSelectMode,
             isSelected: isSelected,
+            isUploadedToCloud: viewModel.uploadedKeys.contains(pdf.key),
             toggleFavorite: onToggleFavorite
         )
         .contentShape(Rectangle())

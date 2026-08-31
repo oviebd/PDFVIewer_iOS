@@ -83,12 +83,13 @@ extension PDFModelData {
         var isStale = false
         do {
             let url = try URL(resolvingBookmarkData: bookmarkData, options: [], relativeTo: nil, bookmarkDataIsStale: &isStale)
-            if url.startAccessingSecurityScopedResource() {
-                return url
-            } else {
-                print("Failed to access security-scoped resource.")
-                return nil
-            }
+            // External (security-scoped) bookmarks return `true` and require the
+            // access to be balanced with `stopAccessingSecurityScopedResource()`.
+            // Sandbox bookmarks (e.g. cloud-imported copies living in our own
+            // Documents dir) return `false` but are still fully accessible, so
+            // we return the URL regardless. Truly broken bookmarks throw above.
+            _ = url.startAccessingSecurityScopedResource()
+            return url
         } catch {
             print("Error resolving bookmark: \(error)")
             return nil

@@ -143,6 +143,10 @@ class SubscriptionManager: ObservableObject {
         return isPremium
     }
 
+    var isCloudBackupAllowed: Bool {
+        return isPremium
+    }
+
     // MARK: - Helper Checks
 
     func canImportPDF(currentCount: Int) -> Bool {

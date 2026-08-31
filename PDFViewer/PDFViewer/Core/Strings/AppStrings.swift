@@ -202,4 +202,36 @@ enum AppStrings {
         static let lifetimeAccess = "Lifetime access"
         static let freePlan = "Free"
     }
+
+    // MARK: - iCloud Sync
+
+    enum Cloud {
+        static let backupTitle = "iCloud Backup"
+        static let browseTitle = "iCloud Backup"
+        static let uploadAction = "Upload"
+        static let importAction = "Import"
+        static let imported = "Imported"
+        static let emptyTitle = "Nothing in iCloud yet"
+        static let emptySubtitle = "Select PDFs in your library and tap Upload to back them up here."
+        static let signedOutTitle = "Sign in to iCloud"
+        static let signedOutSubtitle = "Turn on iCloud Drive in Settings to back up and sync your PDFs across devices."
+        static let premiumTitle = "iCloud Backup is Premium"
+        static let premiumSubtitle = "Upgrade to back up your PDFs — with annotations — to iCloud and restore them on any device."
+        static let premiumUpgrade = "Upgrade to Premium"
+        static let loading = "Loading your iCloud library…"
+        static let retry = "Try Again"
+        static let uploadRestricted = "Upgrade to Premium to back up your PDFs to iCloud."
+
+        static func uploadingCount(_ count: Int) -> String {
+            count == 1 ? "Uploading 1 file to iCloud…" : "Uploading \(count) files to iCloud…"
+        }
+
+        static func uploaded(_ title: String) -> String {
+            "Backed up '\(title)'"
+        }
+
+        static func importedTitle(_ title: String) -> String {
+            "Imported '\(title)'"
+        }
+    }
 }

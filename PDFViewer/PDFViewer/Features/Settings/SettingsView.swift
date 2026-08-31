@@ -9,6 +9,7 @@ struct SettingsView: View {
             VStack(spacing: AppSpacing.xl) {
                 appearanceSection
                 membershipSection
+                backupSection
                 accountSection
             }
             .padding(.horizontal, AppSpacing.md)
@@ -61,8 +62,49 @@ struct SettingsView: View {
         }
     }
 
-    private var accountSection: some View {
+    private var backupSection: some View {
         VStack(alignment: .leading, spacing: AppSpacing.sm) {
+            SettingsSectionHeader(title: AppStrings.Cloud.backupTitle)
+
+            NavigationLink {
+                CloudBrowseView()
+            } label: {
+                HStack(spacing: AppSpacing.sm) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: AppSpacing.cornerRadiusSM, style: .continuous)
+                            .fill(AppColors.iconBadgeBackground)
+                            .frame(width: AppSpacing.colorIndicatorMedium, height: AppSpacing.colorIndicatorMedium)
+
+                        Image(systemName: AppImages.cloud)
+                            .font(AppFonts.iconSmall)
+                            .foregroundColor(AppColors.primary)
+                    }
+
+                    Text(AppStrings.Cloud.backupTitle)
+                        .font(AppFonts.body)
+                        .foregroundColor(AppColors.textPrimary)
+
+                    Spacer()
+
+                    Image(systemName: AppImages.chevronRight)
+                        .font(AppFonts.caption)
+                        .foregroundColor(AppColors.textTertiary)
+                }
+                .padding(.horizontal, AppSpacing.md)
+                .padding(.vertical, AppSpacing.sm)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .background(AppColors.cardBackground)
+            .clipShape(RoundedRectangle(cornerRadius: AppSpacing.cornerRadiusXL, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: AppSpacing.cornerRadiusXL, style: .continuous)
+                    .stroke(AppColors.separator, lineWidth: AppSpacing.borderThin)
+            )
+        }
+    }
+
+    private var accountSection: some View {        VStack(alignment: .leading, spacing: AppSpacing.sm) {
             SettingsSectionHeader(title: AppStrings.Settings.account)
 
             VStack(spacing: 0) {

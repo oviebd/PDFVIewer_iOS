@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		969C2EAE3040AD0A00E6315D /* PdfViewer_Storekit.storekit in Resources */ = {isa = PBXBuildFile; fileRef = 969C2EAD3040AD0A00E6315D /* PdfViewer_Storekit.storekit */; };
 		96D0C8142F3ECEFC00A5676C /* RevenueCat in Frameworks */ = {isa = PBXBuildFile; productRef = 96D0C8132F3ECEFC00A5676C /* RevenueCat */; };
 		96D0C8162F3ECEFC00A5676C /* RevenueCatUI in Frameworks */ = {isa = PBXBuildFile; productRef = 96D0C8152F3ECEFC00A5676C /* RevenueCatUI */; };
 		96D0C9202F3ED55C00A5676C /* StoreKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 96D0C91F2F3ED55C00A5676C /* StoreKit.framework */; };
@@ -30,6 +31,7 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		969C2EAD3040AD0A00E6315D /* PdfViewer_Storekit.storekit */ = {isa = PBXFileReference; lastKnownFileType = text; path = PdfViewer_Storekit.storekit; sourceTree = "<group>"; };
 		96D0C91F2F3ED55C00A5676C /* StoreKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = StoreKit.framework; path = System/Library/Frameworks/StoreKit.framework; sourceTree = SDKROOT; };
 		F3959B892D9272F900554E01 /* PDFViewer.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PDFViewer.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		F3959B992D9272FA00554E01 /* PDFViewerTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PDFViewerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -106,6 +108,7 @@
 		F3959B802D9272F900554E01 = {
 			isa = PBXGroup;
 			children = (
+				969C2EAD3040AD0A00E6315D /* PdfViewer_Storekit.storekit */,
 				F3959B8B2D9272F900554E01 /* PDFViewer */,
 				F3959B9C2D9272FA00554E01 /* PDFViewerTests */,
 				F3959BA62D9272FA00554E01 /* PDFViewerUITests */,
@@ -249,6 +252,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				969C2EAE3040AD0A00E6315D /* PdfViewer_Storekit.storekit in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -430,6 +434,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = PDFViewer/PDFViewer.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
@@ -466,6 +471,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = PDFViewer/PDFViewer.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;

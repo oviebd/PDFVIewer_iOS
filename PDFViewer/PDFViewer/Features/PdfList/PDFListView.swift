@@ -15,13 +15,29 @@ enum PDFNavigationRoute: Hashable {
 struct PDFListView: View {
     @StateObject private var viewModel: PDFListViewModel
     @StateObject private var subscriptionVM = SubscriptionPlanViewModel()
+    @StateObject private var cloudSyncVM: CloudSyncViewModel
     @State private var showFilePicker = false
     @State private var navigationPath = NavigationPath()
 
     init() {
         let store = try? PDFLocalDataStore()
         let repo = PDFLocalRepositoryImpl(store: store!)
-        _viewModel = StateObject(wrappedValue: PDFListViewModel(repository: repo))
+
+        let listVM = PDFListViewModel(repository: repo)
+        listVM.cloudMetadataStore = store
+        _viewModel = StateObject(wrappedValue: listVM)
+
+        // Cloud stack shares the same store & repository as the library, so
+        // uploads/imports and their metadata stay consistent in one screen.
+        let cloudRepository = CloudPDFRepository(documentsURLProvider: {
+            CloudAvailabilityService.shared.currentDocumentsURL()
+        })
+        let coordinator = CloudSyncCoordinator(
+            cloudRepository: cloudRepository,
+            localRepository: repo,
+            metadataStore: store!
+        )
+        _cloudSyncVM = StateObject(wrappedValue: CloudSyncViewModel(coordinator: coordinator))
     }
 
     @State private var showCreateFolderAlert = false
@@ -96,7 +112,7 @@ struct PDFListView: View {
                 }
                 
                 // Toast Message Overlay
-                if let message = viewModel.toastMessage {
+                if let message = activeToast {
                     VStack {
                         Spacer()
                         Text(message)
@@ -113,7 +129,7 @@ struct PDFListView: View {
                             .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
                     .frame(maxWidth: .infinity)
-                    .animation(.spring(), value: viewModel.toastMessage)
+                    .animation(.spring(), value: activeToast)
                     .zIndex(100)
                 }
             }
@@ -232,9 +248,18 @@ struct PDFListView: View {
                                 Label(AppStrings.Actions.delete, systemImage: AppImages.trash)
                             }
                             .disabled(viewModel.selectedPDFKeys.isEmpty)
-                            
+
                             Spacer()
-                            
+
+                            Button {
+                                uploadSelectedToCloud()
+                            } label: {
+                                Label(AppStrings.Cloud.uploadAction, systemImage: AppImages.cloudUpload)
+                            }
+                            .disabled(viewModel.selectedPDFKeys.isEmpty)
+
+                            Spacer()
+
                             Button {
                                 showMoveToFolderSheet = true
                             } label: {
@@ -267,6 +292,23 @@ struct PDFListView: View {
                 PlanPage()
             }
         }
+    }
+
+    /// Library toasts take priority; cloud upload/import toasts fall through.
+    private var activeToast: String? {
+        viewModel.toastMessage ?? cloudSyncVM.toastMessage
+    }
+
+    /// Uploads the current multi-selection to iCloud, gated behind premium.
+    private func uploadSelectedToCloud() {
+        guard SubscriptionManager.shared.isCloudBackupAllowed else {
+            subscriptionVM.showPremiumAlert(message: AppStrings.Cloud.uploadRestricted)
+            return
+        }
+        let selected = viewModel.visiblePdfModels.filter { viewModel.selectedPDFKeys.contains($0.key) }
+        guard !selected.isEmpty else { return }
+        cloudSyncVM.upload(models: selected)
+        viewModel.exitMultiSelectMode()
     }
 }
 
