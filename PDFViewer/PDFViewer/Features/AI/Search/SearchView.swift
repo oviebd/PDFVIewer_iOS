@@ -50,21 +50,29 @@ struct DocumentSearchView: View {
 
                 List(viewModel.results) { result in
                     Button {
+                        AppHaptics.light()
                         onSelectResult(result)
                         dismiss()
                     } label: {
                         VStack(alignment: .leading, spacing: AppSpacing.xxs) {
                             Text("\(result.title) — \(AppStrings.AI.pageLabel(result.pageNumber))")
-                                .font(AppFonts.bodyBold)
-                                .foregroundColor(AppColors.textPrimary)
+                                .cardTitleStyle()
                             Text(result.snippet)
-                                .font(AppFonts.caption)
-                                .foregroundColor(AppColors.textSecondary)
+                                .captionStyle()
                                 .lineLimit(2)
                         }
+                        .padding(AppSpacing.sm)
                     }
+                    .listRowInsets(EdgeInsets(top: AppSpacing.xxs, leading: AppSpacing.listCardInset, bottom: AppSpacing.xxs, trailing: AppSpacing.listCardInset))
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(
+                        RoundedRectangle(cornerRadius: AppSpacing.cornerRadiusLG, style: .continuous)
+                            .fill(AppColors.cardBackground)
+                            .padding(.vertical, AppSpacing.xxs)
+                    )
                 }
                 .listStyle(.plain)
+                .scrollContentBackground(.hidden)
 
                 if case .empty = viewModel.state {
                     Text(AppStrings.AI.noResults)
@@ -73,8 +81,10 @@ struct DocumentSearchView: View {
                         .padding()
                 }
             }
+            .appScreenBackground()
             .navigationTitle(AppStrings.AI.smartSearch)
             .navigationBarTitleDisplayMode(.inline)
+            .solidNavigationChrome()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(AppStrings.Navigation.close) { dismiss() }

@@ -129,6 +129,12 @@ enum AppImages {
     /// Search
     static let search = "magnifyingglass"
     
+    /// List layout
+    static let listBullet = "list.bullet"
+    
+    /// Grid layout
+    static let squareGrid2x2 = "square.grid.2x2"
+    
     // MARK: - Labels & Menu
     
     /// Delete label

@@ -52,6 +52,11 @@ extension View {
     func solidButtonChrome() -> some View {
         buttonStyle(.plain)
     }
+    
+    /// Standard screen background for scrollable content screens.
+    func appScreenBackground() -> some View {
+        background(AppColors.background.ignoresSafeArea())
+    }
 }
 
 /// Reads the window's top safe-area inset (status bar / Dynamic Island) so custom chrome
@@ -175,14 +180,19 @@ private struct NavigationBarVisibilityController: UIViewControllerRepresentable 
 
 struct SolidIconButton: View {
     let systemName: String
-    var size: CGFloat = 44
+    var size: CGFloat = AppSpacing.iconButtonSize
     var iconSize: Font = AppFonts.iconMedium
     var backgroundColor: Color = AppColors.surfaceLight
     var foregroundColor: Color = AppColors.textPrimary
     let action: () -> Void
+    
+    @State private var isPressed = false
 
     var body: some View {
-        Button(action: action) {
+        Button {
+            AppHaptics.light()
+            action()
+        } label: {
             Image(systemName: systemName)
                 .font(iconSize)
                 .foregroundColor(foregroundColor)
@@ -191,21 +201,49 @@ struct SolidIconButton: View {
                     Circle()
                         .fill(backgroundColor)
                 )
+                .scaleEffect(isPressed ? 0.92 : 1.0)
         }
         .buttonStyle(.plain)
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 0)
+                .onChanged { _ in
+                    withAnimation(AppAnimations.quickSpring) { isPressed = true }
+                }
+                .onEnded { _ in
+                    withAnimation(AppAnimations.quickSpring) { isPressed = false }
+                }
+        )
+        .accessibilityLabel(systemName)
     }
 }
 
 struct SolidCircleButton<Label: View>: View {
-    var size: CGFloat = 44
+    var size: CGFloat = AppSpacing.iconButtonSize
+    var backgroundColor: Color = AppColors.surfaceLight
     let action: () -> Void
     @ViewBuilder let label: () -> Label
+    
+    @State private var isPressed = false
 
     var body: some View {
-        Button(action: action) {
+        Button {
+            AppHaptics.light()
+            action()
+        } label: {
             label()
                 .frame(width: size, height: size)
+                .background(Circle().fill(backgroundColor))
+                .scaleEffect(isPressed ? 0.92 : 1.0)
         }
         .buttonStyle(.plain)
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 0)
+                .onChanged { _ in
+                    withAnimation(AppAnimations.quickSpring) { isPressed = true }
+                }
+                .onEnded { _ in
+                    withAnimation(AppAnimations.quickSpring) { isPressed = false }
+                }
+        )
     }
 }

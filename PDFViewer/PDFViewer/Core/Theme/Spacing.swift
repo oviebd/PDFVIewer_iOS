@@ -57,6 +57,24 @@ enum AppSpacing {
     /// Primary action button height
     static let buttonHeight: CGFloat = 48
     
+    /// Modal / dialog action button height
+    static let modalButtonHeight: CGFloat = 50
+    
+    /// Pill / capsule corner radius
+    static let cornerRadiusPill: CGFloat = 100
+    
+    /// Standard icon button touch target (Apple HIG)
+    static let iconButtonSize: CGFloat = 44
+    
+    /// Vertical spacing between settings sections
+    static let sectionSpacing: CGFloat = 24
+    
+    /// List card inset horizontal padding
+    static let listCardInset: CGFloat = 16
+    
+    /// List card vertical spacing between rows
+    static let listCardSpacing: CGFloat = 10
+    
     // MARK: - Component Sizes
     
     /// PDF thumbnail width
@@ -64,6 +82,9 @@ enum AppSpacing {
     
     /// PDF thumbnail height
     static let thumbnailHeight: CGFloat = 75
+    
+    /// Splash screen logo mark
+    static let splashLogoSize: CGFloat = 88
     
     /// Floating action button size
     static let fabSize: CGFloat = 60

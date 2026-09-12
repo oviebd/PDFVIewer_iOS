@@ -11,12 +11,13 @@ struct AIStateView: View {
     var body: some View {
         HStack(spacing: AppSpacing.sm) {
             ProgressView()
+                .tint(AppColors.primary)
             Text(message)
-                .font(AppFonts.body)
-                .foregroundColor(AppColors.textSecondary)
+                .subheadlineStyle()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(AppSpacing.md)
+        .appCardStyle(cornerRadius: AppSpacing.cornerRadiusMD)
     }
 }
 
@@ -26,17 +27,21 @@ struct AIErrorView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: AppSpacing.sm) {
-            Text(message)
-                .font(AppFonts.body)
-                .foregroundColor(AppColors.textSecondary)
+            HStack(spacing: AppSpacing.xs) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .foregroundColor(AppColors.warning)
+                Text(message)
+                    .subheadlineStyle()
+            }
 
             if let onRetry {
-                Button(AppStrings.AI.tryAgain, action: onRetry)
-                    .font(AppFonts.bodyBold)
+                AppSecondaryButton(title: AppStrings.AI.tryAgain, isFullWidth: false, action: onRetry)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(AppSpacing.md)
+        .background(AppColors.destructiveMuted)
+        .clipShape(RoundedRectangle(cornerRadius: AppSpacing.cornerRadiusMD, style: .continuous))
     }
 }
 
@@ -48,21 +53,23 @@ struct AISourcePagesView: View {
         if !pages.isEmpty {
             VStack(alignment: .leading, spacing: AppSpacing.xs) {
                 Text(AppStrings.AI.sources)
-                    .font(AppFonts.captionBold)
-                    .foregroundColor(AppColors.textSecondary)
+                    .sectionHeaderStyle()
 
                 FlowLayout(spacing: AppSpacing.xs) {
                     ForEach(pages, id: \.self) { page in
                         Button {
+                            AppHaptics.light()
                             onSelectPage(page)
                         } label: {
                             Text(AppStrings.AI.pageLabel(page))
                                 .font(AppFonts.caption)
+                                .foregroundColor(AppColors.primary)
                                 .padding(.horizontal, AppSpacing.sm)
                                 .padding(.vertical, AppSpacing.xxs)
-                                .background(AppColors.cardBackground)
-                                .cornerRadius(AppSpacing.cornerRadiusSM)
+                                .background(AppColors.brandSurface)
+                                .clipShape(Capsule())
                         }
+                        .buttonStyle(AppPressableStyle())
                     }
                 }
             }
@@ -74,8 +81,7 @@ private struct FlowLayout: Layout {
     var spacing: CGFloat
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let result = layout(proposal: proposal, subviews: subviews)
-        return result.size
+        layout(proposal: proposal, subviews: subviews).size
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {

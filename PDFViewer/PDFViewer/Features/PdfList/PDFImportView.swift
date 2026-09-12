@@ -14,107 +14,27 @@ struct PDFImportView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                if viewModel.isImporting {
-                    VStack(spacing: 16) {
-                        ZStack {
-                            Circle()
-                                .stroke(AppColors.primary.opacity(0.15), lineWidth: 8)
-                                .frame(width: 80, height: 80)
-                            
-                            ProgressView()
-                                .scaleEffect(1.5)
-                        }
-                        
-                        VStack(spacing: 4) {
-                            Text(viewModel.currentlyImportingItem?.fileName ?? "Importing PDFs...")
-                                .font(.headline)
-                                .multilineTextAlignment(.center)
-                                .padding(.horizontal)
-                            
-                            Text("\(viewModel.successCount) of \(viewModel.totalCount) completed")
-                                .font(.subheadline)
-                                .foregroundColor(AppColors.textSecondary)
-                        }
-                    }
-                    .padding(.vertical, 32)
-                    .frame(maxWidth: .infinity)
-                    .background(AppColors.surfaceLight)
-                } else if viewModel.isCompleted {
-                    VStack(spacing: 12) {
-                        Image(systemName: "checkmark.circle.fill")
-                            .font(.system(size: 64))
-                            .foregroundColor(AppColors.success)
-                            .shadow(color: AppColors.success.opacity(0.2), radius: 10, x: 0, y: 5)
-                        
-                        VStack(spacing: 4) {
-                            Text("Import Complete")
-                                .font(.title2.bold())
-                            
-                            Text("Successfully imported \(viewModel.successCount) out of \(viewModel.totalCount) files")
-                                .font(.subheadline)
-                                .foregroundColor(AppColors.textSecondary)
-                        }
-                    }
-                    .padding(.vertical, 32)
-                    .frame(maxWidth: .infinity)
-                    .background(AppColors.surfaceLight)
-                } else if viewModel.isCancelled {
-                    VStack(spacing: 12) {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 64))
-                            .foregroundColor(AppColors.warning)
-                            .shadow(color: AppColors.warning.opacity(0.2), radius: 10, x: 0, y: 5)
-                        
-                        VStack(spacing: 4) {
-                            Text("Import Cancelled")
-                                .font(.title2.bold())
-                            
-                            Text("Import stopped after \(viewModel.successCount) files")
-                                .font(.subheadline)
-                                .foregroundColor(AppColors.textSecondary)
-                        }
-                    }
-                    .padding(.vertical, 32)
-                    .frame(maxWidth: .infinity)
-                    .background(AppColors.surfaceLight)
-                }
+                statusHeader
                 
                 Divider()
                 
                 List(viewModel.importItems) { item in
-                    HStack(spacing: 12) {
+                    HStack(spacing: AppSpacing.sm) {
                         ZStack {
-                            RoundedRectangle(cornerRadius: 8)
-                                .fill(AppColors.buttonBackground)
-                                .frame(width: 40, height: 40)
+                            RoundedRectangle(cornerRadius: AppSpacing.cornerRadiusSM, style: .continuous)
+                                .fill(AppColors.brandSurface)
+                                .frame(width: AppSpacing.colorIndicatorMedium, height: AppSpacing.colorIndicatorMedium)
                             
-                            Image(systemName: "doc.fill")
-                                .foregroundColor(AppColors.primary.opacity(0.75))
+                            Image(systemName: AppImages.document)
+                                .foregroundColor(AppColors.primary.opacity(0.85))
                         }
                         
-                        VStack(alignment: .leading, spacing: 2) {
+                        VStack(alignment: .leading, spacing: AppSpacing.xxs) {
                             Text(item.fileName)
-                                .font(.system(.body, design: .rounded))
-                                .fontWeight(.medium)
+                                .font(AppFonts.body.weight(.medium))
                                 .lineLimit(1)
                             
-                            if case let .failed(error) = item.status {
-                                Text(error)
-                                    .font(.caption)
-                                    .foregroundColor(AppColors.error)
-                            } else if item.status == .duplicate {
-                                Text("Already in Library")
-                                    .font(.caption)
-                                    .foregroundColor(AppColors.warning)
-                            } else if item.status == .pending {
-                                Text("Waiting...")
-                                    .font(.caption)
-                                    .foregroundColor(AppColors.textSecondary)
-                            } else if item.status == .success {
-                                Text("Success")
-                                    .font(.caption)
-                                    .foregroundColor(AppColors.success)
-                            }
+                            statusLabel(for: item)
                         }
                         
                         Spacer()
@@ -124,16 +44,18 @@ struct PDFImportView: View {
                         } else {
                             Image(systemName: item.status.iconName)
                                 .foregroundColor(item.status.iconColor)
-                                .font(.title3)
+                                .font(AppFonts.title2)
                         }
                     }
-                    .padding(.vertical, 4)
+                    .padding(.vertical, AppSpacing.xxs)
                     .listRowSeparator(.visible)
                 }
                 .listStyle(.plain)
             }
-            .navigationTitle("PDF Import")
+            .appScreenBackground()
+            .navigationTitle(AppStrings.Import.title)
             .navigationBarTitleDisplayMode(.inline)
+            .solidNavigationChrome()
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
                     if viewModel.isImporting {
@@ -150,14 +72,96 @@ struct PDFImportView: View {
                             dismiss()
                         }
                         .fontWeight(.bold)
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.small)
                     }
                 }
             }
             .onAppear {
                 viewModel.startImport()
             }
+        }
+    }
+    
+    @ViewBuilder
+    private var statusHeader: some View {
+        if viewModel.isImporting {
+            importingHeader
+        } else if viewModel.isCompleted {
+            completedHeader(icon: AppImages.checkCircle, color: AppColors.success,
+                            title: AppStrings.Import.complete,
+                            subtitle: AppStrings.Import.completeSummary(viewModel.successCount, viewModel.totalCount))
+        } else if viewModel.isCancelled {
+            completedHeader(icon: "xmark.circle.fill", color: AppColors.warning,
+                            title: AppStrings.Import.cancelled,
+                            subtitle: AppStrings.Import.cancelledSummary(viewModel.successCount))
+        }
+    }
+    
+    private var importingHeader: some View {
+        VStack(spacing: AppSpacing.md) {
+            ZStack {
+                Circle()
+                    .stroke(AppColors.primary.opacity(0.15), lineWidth: AppSpacing.xs)
+                    .frame(width: 80, height: 80)
+                
+                ProgressView()
+                    .scaleEffect(1.5)
+            }
+            
+            VStack(spacing: AppSpacing.xxs) {
+                Text(viewModel.currentlyImportingItem?.fileName ?? AppStrings.Import.importing)
+                    .font(AppFonts.headline)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, AppSpacing.md)
+                
+                Text(AppStrings.Import.progressCompleted(viewModel.successCount, viewModel.totalCount))
+                    .subheadlineStyle()
+            }
+        }
+        .padding(.vertical, AppSpacing.xxl)
+        .frame(maxWidth: .infinity)
+        .background(AppColors.surfaceLight)
+    }
+    
+    private func completedHeader(icon: String, color: Color, title: String, subtitle: String) -> some View {
+        VStack(spacing: AppSpacing.sm) {
+            Image(systemName: icon)
+                .font(AppFonts.stateIconLarge)
+                .foregroundColor(color)
+                .appShadowLight()
+            
+            VStack(spacing: AppSpacing.xxs) {
+                Text(title)
+                    .font(AppFonts.title2.bold())
+                    .foregroundColor(AppColors.textPrimary)
+                
+                Text(subtitle)
+                    .subheadlineStyle()
+            }
+        }
+        .padding(.vertical, AppSpacing.xxl)
+        .frame(maxWidth: .infinity)
+        .background(AppColors.surfaceLight)
+        .transition(AppAnimations.fadeScale)
+    }
+    
+    @ViewBuilder
+    private func statusLabel(for item: ImportItem) -> some View {
+        if case let .failed(error) = item.status {
+            Text(error)
+                .font(AppFonts.caption)
+                .foregroundColor(AppColors.error)
+        } else if item.status == .duplicate {
+            Text(AppStrings.Import.alreadyInLibrary)
+                .font(AppFonts.caption)
+                .foregroundColor(AppColors.warning)
+        } else if item.status == .pending {
+            Text(AppStrings.Import.waiting)
+                .font(AppFonts.caption)
+                .foregroundColor(AppColors.textSecondary)
+        } else if item.status == .success {
+            Text(AppStrings.Import.success)
+                .font(AppFonts.caption)
+                .foregroundColor(AppColors.success)
         }
     }
 }

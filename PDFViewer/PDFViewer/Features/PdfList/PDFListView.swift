@@ -18,6 +18,7 @@ struct PDFListView: View {
     @StateObject private var cloudSyncVM: CloudSyncViewModel
     @State private var showFilePicker = false
     @State private var navigationPath = NavigationPath()
+    @AppStorage("libraryLayoutMode") private var layoutModeRaw = LibraryLayoutMode.list.rawValue
 
     init() {
         let store = try? PDFLocalDataStore()
@@ -27,8 +28,6 @@ struct PDFListView: View {
         listVM.cloudMetadataStore = store
         _viewModel = StateObject(wrappedValue: listVM)
 
-        // Cloud stack shares the same store & repository as the library, so
-        // uploads/imports and their metadata stay consistent in one screen.
         let cloudRepository = CloudPDFRepository(documentsURLProvider: {
             CloudAvailabilityService.shared.currentDocumentsURL()
         })
@@ -46,6 +45,13 @@ struct PDFListView: View {
     @State private var showMoveToFolderSheet = false
     @State private var showMultiDeleteConfirmation = false
 
+    private var layoutMode: Binding<LibraryLayoutMode> {
+        Binding(
+            get: { LibraryLayoutMode(rawValue: layoutModeRaw) ?? .list },
+            set: { layoutModeRaw = $0.rawValue }
+        )
+    }
+
     var body: some View {
         NavigationStack(path: $navigationPath) {
             ZStack(alignment: .bottomTrailing) {
@@ -56,12 +62,16 @@ struct PDFListView: View {
                     } else {
                         PDFListContentView(
                             viewModel: viewModel,
+                            layoutMode: layoutMode,
                             onSelect: { pdf in
                                 navigationPath.append(PDFNavigationRoute.viewer(pdf))
                             },
                             onMove: { pdf in
                                 pdfToMove = pdf
                                 showMoveToFolderSheet = true
+                            },
+                            onSettings: {
+                                navigationPath.append(PDFNavigationRoute.settings)
                             },
                             onCreateFolder: {
                                 if subscriptionVM.canCreateMoreFolders(currentCount: viewModel.folders.count) {
@@ -84,11 +94,10 @@ struct PDFListView: View {
                         )
                     }
                 }
-              
-                
-                // Floating Action Button
+
                 if let lastOpened = viewModel.lastOpenedPdf {
                     Button(action: {
+                        AppHaptics.light()
                         navigationPath.append(PDFNavigationRoute.viewer(lastOpened))
                     }) {
                         Image(systemName: AppImages.book)
@@ -103,84 +112,36 @@ struct PDFListView: View {
                                         endPoint: .bottomTrailing
                                     ))
                             )
-                            .shadow(color: AppColors.shadowHeavy, radius: AppSpacing.shadowRadiusMedium, x: 0, y: 5)
+                            .appShadowMedium()
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(AppPressableStyle())
                     .padding(.trailing, AppSpacing.lg)
-                    .padding(.bottom, AppSpacing.xxl)
-                    .transition(.scale.combined(with: .opacity))
+                    .padding(.bottom, viewModel.isMultiSelectMode ? 100 : AppSpacing.xxl)
+                    .transition(AppAnimations.fadeScale)
                 }
-                
-                // Toast Message Overlay
+
                 if let message = activeToast {
                     VStack {
                         Spacer()
-                        Text(message)
-                            .font(AppFonts.subheadline)
-                            .foregroundColor(AppColors.onPrimary)
-                            .padding(.horizontal, AppSpacing.md)
-                            .padding(.vertical, AppSpacing.sm)
-                            .background(
-                                Capsule()
-                                    .fill(AppColors.toastBackground)
-                                    .shadow(radius: AppSpacing.shadowRadiusLight)
-                            )
+                        AppToast(message: message)
                             .padding(.bottom, viewModel.isMultiSelectMode ? 100 : AppSpacing.xxxl)
-                            .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
                     .frame(maxWidth: .infinity)
-                    .animation(.spring(), value: activeToast)
+                    .transition(AppAnimations.slideUp)
                     .zIndex(100)
                 }
             }
-            .navigationTitle(AppStrings.Navigation.library)
-            .navigationBarTitleDisplayMode(.inline)
-            .librarySearchable(enabled: navigationPath.isEmpty, text: $viewModel.searchText)
+            .animation(AppAnimations.smoothSpring, value: activeToast)
+            .animation(AppAnimations.smoothSpring, value: viewModel.lastOpenedPdf?.key)
+            .animation(AppAnimations.smoothSpring, value: layoutModeRaw)
             .background(AppColors.background.ignoresSafeArea())
-            .solidNavigationChrome()
+            .hiddenNavigationChrome()
             .navigationDestination(for: PDFNavigationRoute.self) { route in
                 switch route {
                 case let .viewer(pdf):
                     PDFViewerView(pdfFile: pdf)
                 case .settings:
                     SettingsView()
-                }
-            }
-            .toolbar {
-                if viewModel.isMultiSelectMode {
-                    ToolbarItem(placement: .navigationBarLeading) {
-                        Button(AppStrings.Navigation.cancel) {
-                            viewModel.exitMultiSelectMode()
-                        }
-                    }
-                    ToolbarItem(placement: .navigationBarTrailing) {
-                        Button(viewModel.selectedPDFKeys.count == viewModel.visiblePdfModels.count ? AppStrings.PDFList.deselectAll : AppStrings.PDFList.selectAll) {
-                            if viewModel.selectedPDFKeys.count == viewModel.visiblePdfModels.count {
-                                viewModel.deselectAll()
-                            } else {
-                                viewModel.selectAll()
-                            }
-                        }
-                    }
-                } else {
-                    ToolbarItem(placement: .navigationBarLeading) {
-                        Button {
-                            navigationPath.append(PDFNavigationRoute.settings)
-                        } label: {
-                            Image(systemName: AppImages.settings)
-                        }
-                    }
-                    ToolbarItem(placement: .navigationBarTrailing) {
-                        Button(action: { 
-                            if subscriptionVM.canImportMorePDFs(currentCount: viewModel.allPdfModels.count) {
-                                showFilePicker.toggle()
-                            } else {
-                                subscriptionVM.showPremiumAlert(message: subscriptionVM.pdfImportLimitWarning(currentCount: viewModel.allPdfModels.count) ?? "")
-                            }
-                        }) {
-                            Image(systemName: AppImages.download)
-                        }
-                    }
                 }
             }
             .sheet(isPresented: $showFilePicker) {
@@ -229,6 +190,7 @@ struct PDFListView: View {
                     }
                     .navigationTitle(AppStrings.Folders.moveToFolder)
                     .navigationBarTitleDisplayMode(.inline)
+                    .solidNavigationChrome()
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {
                             Button(AppStrings.Navigation.close) { showMoveToFolderSheet = false }
@@ -239,40 +201,16 @@ struct PDFListView: View {
             }
             .safeAreaInset(edge: .bottom) {
                 if viewModel.isMultiSelectMode {
-                    VStack(spacing: 0) {
-                        Divider()
-                        HStack {
-                            Button(role: .destructive) {
-                                showMultiDeleteConfirmation = true
-                            } label: {
-                                Label(AppStrings.Actions.delete, systemImage: AppImages.trash)
-                            }
-                            .disabled(viewModel.selectedPDFKeys.isEmpty)
-
-                            Spacer()
-
-                            Button {
-                                uploadSelectedToCloud()
-                            } label: {
-                                Label(AppStrings.Cloud.uploadAction, systemImage: AppImages.cloudUpload)
-                            }
-                            .disabled(viewModel.selectedPDFKeys.isEmpty)
-
-                            Spacer()
-
-                            Button {
-                                showMoveToFolderSheet = true
-                            } label: {
-                                Label(AppStrings.Actions.move, systemImage: AppImages.folderAdd)
-                            }
-                            .disabled(viewModel.selectedPDFKeys.isEmpty)
-                        }
-                        .padding()
-                        .background(AppColors.surface)
-                    }
-                    .transition(.move(edge: .bottom))
+                    LibraryMultiSelectBar(
+                        isDeleteDisabled: viewModel.selectedPDFKeys.isEmpty,
+                        onDelete: { showMultiDeleteConfirmation = true },
+                        onUpload: { uploadSelectedToCloud() },
+                        onMove: { showMoveToFolderSheet = true }
+                    )
+                    .transition(AppAnimations.slideUp)
                 }
             }
+            .animation(AppAnimations.smoothSpring, value: viewModel.isMultiSelectMode)
             .alert(AppStrings.Actions.deleteSelectedPDFs, isPresented: $showMultiDeleteConfirmation) {
                 Button(AppStrings.Navigation.cancel, role: .cancel) { }
                 Button(AppStrings.Actions.delete, role: .destructive) {
@@ -294,12 +232,10 @@ struct PDFListView: View {
         }
     }
 
-    /// Library toasts take priority; cloud upload/import toasts fall through.
     private var activeToast: String? {
         viewModel.toastMessage ?? cloudSyncVM.toastMessage
     }
 
-    /// Uploads the current multi-selection to iCloud, gated behind premium.
     private func uploadSelectedToCloud() {
         guard SubscriptionManager.shared.isCloudBackupAllowed else {
             subscriptionVM.showPremiumAlert(message: AppStrings.Cloud.uploadRestricted)
@@ -312,6 +248,70 @@ struct PDFListView: View {
     }
 }
 
+// MARK: - Multi-select bar
+
+private struct LibraryMultiSelectBar: View {
+    var isDeleteDisabled: Bool
+    var onDelete: () -> Void
+    var onUpload: () -> Void
+    var onMove: () -> Void
+    
+    var body: some View {
+        VStack(spacing: 0) {
+            Divider()
+            HStack(spacing: AppSpacing.md) {
+                multiSelectButton(
+                    title: AppStrings.Actions.delete,
+                    icon: AppImages.trash,
+                    tint: AppColors.error,
+                    isDisabled: isDeleteDisabled,
+                    action: onDelete
+                )
+                
+                multiSelectButton(
+                    title: AppStrings.Cloud.uploadAction,
+                    icon: AppImages.cloudUpload,
+                    tint: AppColors.primary,
+                    isDisabled: isDeleteDisabled,
+                    action: onUpload
+                )
+                
+                multiSelectButton(
+                    title: AppStrings.Actions.move,
+                    icon: AppImages.folderAdd,
+                    tint: AppColors.primary,
+                    isDisabled: isDeleteDisabled,
+                    action: onMove
+                )
+            }
+            .padding(.horizontal, AppSpacing.md)
+            .padding(.vertical, AppSpacing.sm)
+            .background(AppColors.elevatedSurface)
+            .appShadowMedium()
+        }
+    }
+    
+    private func multiSelectButton(
+        title: String,
+        icon: String,
+        tint: Color,
+        isDisabled: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            VStack(spacing: AppSpacing.xxs) {
+                AppIconBadge(systemName: icon, tint: tint)
+                Text(title)
+                    .font(AppFonts.caption)
+                    .foregroundColor(isDisabled ? AppColors.inactive : AppColors.textPrimary)
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(AppPressableStyle())
+        .disabled(isDisabled)
+    }
+}
+
 #Preview {
     NavigationStack {
         PDFListView()
@@ -320,62 +320,51 @@ struct PDFListView: View {
 
 struct PDFListContentView: View {
     @ObservedObject var viewModel: PDFListViewModel
+    @Binding var layoutMode: LibraryLayoutMode
     var onSelect: (PDFModelData) -> Void
     var onMove: (PDFModelData) -> Void
+    var onSettings: () -> Void
     var onCreateFolder: () -> Void
     var onImport: () -> Void
     var onFavoriteRestricted: () -> Void
-    
+
     @State private var pdfToDelete: PDFModelData?
     @State private var showDeleteConfirmation = false
 
-    var body: some View {
-        Group {
-            if viewModel.visiblePdfModels.isEmpty {
-                PDFListEmptyView(
-                    viewModel: viewModel,
-                    onCreateFolder: onCreateFolder,
-                    onImport: onImport
-                )
-            } else {
-                List {
-                    PDFListHeaderView(
-                        viewModel: viewModel,
-                        onCreateFolder: onCreateFolder
-                    )
-                    .listRowInsets(EdgeInsets())
-                    .listRowSeparator(.hidden)
-                    .listRowBackground(AppColors.background)
+    private let gridColumns = [
+        GridItem(.flexible(), spacing: AppSpacing.sm),
+        GridItem(.flexible(), spacing: AppSpacing.sm)
+    ]
 
-                    ForEach(viewModel.visiblePdfModels, id: \.id) { pdf in
-                        PDFListRowContainer(
-                                pdf: pdf,
-                                viewModel: viewModel,
-                                onSelect: onSelect,
-                                onMove: onMove,
-                                onDelete: { pdf in
-                                    pdfToDelete = pdf
-                                    showDeleteConfirmation = true
-                                },
-                                onToggleFavorite: {
-                                    if SubscriptionManager.shared.isFavoriteAllowed {
-                                        viewModel.toggleFavorite(for: pdf)
-                                    } else {
-                                        // Since we can't easily access subscriptionVM here or pass it down,
-                                        // we can either add a closure to PDFListContentView or use the singleton
-                                        // But for the alert, it's better to bubble it up to PDFListView
-                                        // I'll add onFavoriteRestricted closure to PDFListContentView
-                                        onFavoriteRestricted()
-                                    }
-                                }
-                            )
+    var body: some View {
+        VStack(spacing: 0) {
+            LibraryHeaderView(
+                viewModel: viewModel,
+                layoutMode: $layoutMode,
+                documentCount: viewModel.visiblePdfModels.count,
+                isMultiSelectMode: viewModel.isMultiSelectMode,
+                onSettings: onSettings,
+                onImport: onImport,
+                onCreateFolder: onCreateFolder,
+                onCancelMultiSelect: { viewModel.exitMultiSelectMode() },
+                onToggleSelectAll: {
+                    if viewModel.selectedPDFKeys.count == viewModel.visiblePdfModels.count {
+                        viewModel.deselectAll()
+                    } else {
+                        viewModel.selectAll()
                     }
-                }
-                .listStyle(.plain)
-                .scrollContentBackground(.hidden)
-                .background(AppColors.background)
+                },
+                isAllSelected: viewModel.selectedPDFKeys.count == viewModel.visiblePdfModels.count
+                    && !viewModel.visiblePdfModels.isEmpty
+            )
+
+            if viewModel.visiblePdfModels.isEmpty {
+                PDFListEmptyView(onImport: onImport)
+            } else {
+                content
             }
         }
+        .background(AppColors.background)
         .alert(AppStrings.Actions.deletePDF, isPresented: $showDeleteConfirmation) {
             Button(AppStrings.Navigation.cancel, role: .cancel) {
                 pdfToDelete = nil
@@ -393,15 +382,60 @@ struct PDFListContentView: View {
             }
         }
     }
-}
 
-private extension View {
     @ViewBuilder
-    func librarySearchable(enabled: Bool, text: Binding<String>) -> some View {
-        if enabled {
-            searchable(text: text, prompt: AppStrings.PDFList.searchPrompt)
+    private var content: some View {
+        switch layoutMode {
+        case .list:
+            List {
+                ForEach(viewModel.visiblePdfModels, id: \.id) { pdf in
+                    pdfRow(pdf)
+                }
+            }
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+        case .grid:
+            ScrollView {
+                LazyVGrid(columns: gridColumns, spacing: AppSpacing.sm) {
+                    ForEach(viewModel.visiblePdfModels, id: \.id) { pdf in
+                        PDFGridRowContainer(
+                            pdf: pdf,
+                            viewModel: viewModel,
+                            onSelect: onSelect,
+                            onMove: onMove,
+                            onDelete: { pdf in
+                                pdfToDelete = pdf
+                                showDeleteConfirmation = true
+                            },
+                            onToggleFavorite: { toggleFavorite(for: pdf) }
+                        )
+                    }
+                }
+                .padding(.horizontal, AppSpacing.listCardInset)
+                .padding(.vertical, AppSpacing.sm)
+            }
+        }
+    }
+
+    private func pdfRow(_ pdf: PDFModelData) -> some View {
+        PDFListRowContainer(
+            pdf: pdf,
+            viewModel: viewModel,
+            onSelect: onSelect,
+            onMove: onMove,
+            onDelete: { pdf in
+                pdfToDelete = pdf
+                showDeleteConfirmation = true
+            },
+            onToggleFavorite: { toggleFavorite(for: pdf) }
+        )
+    }
+
+    private func toggleFavorite(for pdf: PDFModelData) {
+        if SubscriptionManager.shared.isFavoriteAllowed {
+            viewModel.toggleFavorite(for: pdf)
         } else {
-            self
+            onFavoriteRestricted()
         }
     }
 }

@@ -15,43 +15,45 @@ struct FilterSegmentView: View {
     let onDelete: (FolderModelData) -> Void
     @ObservedObject var viewModel: PDFListViewModel
     
+    @Namespace private var pillNamespace
+    
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: AppSpacing.sm) {
-                // All filter
-                FilterPillWithCount(
+                AppFilterPill(
                     title: AppStrings.Filters.all,
                     count: viewModel.allPdfModels.count,
                     color: AppColors.filterAll,
                     isSelected: currentSelection == .all,
+                    namespace: pillNamespace,
                     action: { onSelect(.all) }
                 )
                 
-                // Favorites filter
-                FilterPillWithCount(
+                AppFilterPill(
                     title: AppStrings.Filters.favorites,
                     count: viewModel.allPdfModels.filter { $0.isFavorite }.count,
                     color: AppColors.filterFavorite,
                     isSelected: currentSelection == .favorite,
+                    namespace: pillNamespace,
                     action: { onSelect(.favorite) }
                 )
                 
-                // Recent filter
-                FilterPillWithCount(
+                AppFilterPill(
                     title: AppStrings.Filters.recent,
                     count: viewModel.allPdfModels.count,
                     color: AppColors.filterRecent,
                     isSelected: currentSelection == .recent,
+                    namespace: pillNamespace,
                     action: { onSelect(.recent) }
                 )
                 
-                // Custom folders
                 ForEach(Array(folders.enumerated()), id: \.element.id) { index, folder in
-                    FilterPillWithCount(
+                    AppFilterPill(
                         title: folder.title,
                         count: viewModel.allPdfModels.filter { folder.pdfIds.contains($0.key) }.count,
                         color: AppColors.folderColor(for: index),
                         isSelected: currentSelection == .folder(folder),
+                        namespace: pillNamespace,
                         action: { onSelect(.folder(folder)) }
                     )
                     .contextMenu {
@@ -63,58 +65,27 @@ struct FilterSegmentView: View {
                     }
                 }
                 
-                // Add folder button
                 Button(action: onCreate) {
-                    VStack(spacing: AppSpacing.xxs) {
-                        HStack(spacing: AppSpacing.xxs) {
-                            Image(systemName: AppImages.addCircle)
-                                .font(AppFonts.iconSmall)
-                            Text(AppStrings.Filters.new)
-                                .font(AppFonts.iconSmall)
-                        }
-                        .foregroundColor(AppColors.inactive)
-                        .padding(.horizontal, AppSpacing.sm)
-                        .padding(.vertical, AppSpacing.xs)
-                        .background(
-                            Capsule()
-                                .stroke(AppColors.separator, lineWidth: AppSpacing.borderNormal)
-                        )
+                    HStack(spacing: AppSpacing.xxs) {
+                        Image(systemName: AppImages.addCircle)
+                            .font(AppFonts.iconSmall)
+                        Text(AppStrings.Filters.new)
+                            .font(AppFonts.iconSmall)
                     }
+                    .foregroundColor(AppColors.inactive)
+                    .padding(.horizontal, AppSpacing.sm)
+                    .padding(.vertical, AppSpacing.xs)
+                    .background(
+                        Capsule()
+                            .stroke(AppColors.separator, lineWidth: AppSpacing.borderNormal)
+                    )
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(AppPressableStyle())
             }
             .padding(.horizontal, AppSpacing.md)
             .padding(.vertical, AppSpacing.sm)
         }
         .background(AppColors.background)
-    }
-}
-
-struct FilterPillWithCount: View {
-    let title: String
-    let count: Int
-    let color: Color
-    let isSelected: Bool
-    let action: () -> Void
-    
-    var body: some View {
-        Button(action: action) {
-            Text("\(title) (\(count))")
-                .font(.system(size: 14, weight: isSelected ? .semibold : .medium))
-                .foregroundColor(isSelected ? AppColors.onPrimary : AppColors.textPrimary)
-                .padding(.horizontal, AppSpacing.md)
-                .padding(.vertical, AppSpacing.xs)
-                .background(
-                    Capsule()
-                        .fill(isSelected ? color : AppColors.pillUnselectedBackground)
-                )
-                .overlay(
-                    Capsule()
-                        .stroke(isSelected ? Color.clear : AppColors.pillUnselectedBorder, lineWidth: AppSpacing.borderThick)
-                )
-        }
-        .buttonStyle(.plain)
-        .animation(.easeInOut(duration: 0.2), value: isSelected)
     }
 }
 

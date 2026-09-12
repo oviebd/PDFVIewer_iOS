@@ -35,7 +35,7 @@ struct PDFViewerView: View {
 
             overlayControls
 
-            Color.black
+            AppColors.scrim
                 .opacity(viewModel.getBrightnessOpacity())
                 .edgesIgnoringSafeArea(.all)
                 .allowsHitTesting(false)
@@ -56,7 +56,7 @@ struct PDFViewerView: View {
 
             // pageProgressText
         }
-        .animation(.easeInOut(duration: 0.3), value: viewModel.showControls)
+        .animation(AppAnimations.easeNormal, value: viewModel.showControls)
         .background {
             WindowTopSafeAreaReader { top in
                 if windowTopInset != top {
@@ -162,7 +162,7 @@ extension PDFViewerView {
         VStack(spacing: 0) {
             if viewModel.showControls {
                 topBarOverlay
-                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .transition(AppAnimations.slideFromLeading.combined(with: .opacity))
 
                 Spacer(minLength: 0)
                     .allowsHitTesting(false)
@@ -188,17 +188,17 @@ extension PDFViewerView {
         }
         .padding(.trailing, AppSpacing.md)
         .padding(.bottom, AnnotationToolbarLayout.reservedBottomHeight)
+        .transition(AppAnimations.fadeScale)
     }
 
     var topBarOverlay: some View {
         HStack {
-            Button(action: { dismiss() }) {
-                Image(systemName: AppImages.back)
-                    .font(AppFonts.iconMedium)
-                    .foregroundColor(AppColors.primary)
-                    .frame(width: 44, height: 44)
-            }
-            .buttonStyle(.plain)
+            SolidIconButton(
+                systemName: AppImages.back,
+                backgroundColor: AppColors.brandSurface,
+                foregroundColor: AppColors.primary,
+                action: { dismiss() }
+            )
 
             Spacer()
 
@@ -216,16 +216,20 @@ extension PDFViewerView {
                     }
                 } label: {
                     Text(viewModel.pageProgressText)
-                        .font(AppFonts.caption)
-                        .foregroundColor(AppColors.textTertiary)
+                        .font(AppFonts.pageProgress)
+                        .foregroundColor(AppColors.primary)
+                        .padding(.horizontal, AppSpacing.sm)
+                        .padding(.vertical, AppSpacing.xxs)
+                        .background(AppColors.brandSurface)
+                        .clipShape(Capsule())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(AppPressableStyle())
             }
-            .padding(.horizontal, AppSpacing.xxxl)
+            .padding(.horizontal, AppSpacing.md)
 
             Spacer()
 
-            HStack(spacing: AppSpacing.xs) {
+            HStack(spacing: AppSpacing.xxs) {
                 topBarIconButton(systemName: AppImages.ai) {
                     viewModel.showAIAssistant = true
                 }
@@ -253,28 +257,28 @@ extension PDFViewerView {
                     Image(systemName: AppImages.more)
                         .font(AppFonts.iconMedium)
                         .foregroundColor(AppColors.textPrimary)
-                        .frame(width: 44, height: 44)
+                        .frame(width: AppSpacing.iconButtonSize, height: AppSpacing.iconButtonSize)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(AppPressableStyle())
             }
         }
         .padding(.horizontal, AppSpacing.sm)
         .frame(height: AppSpacing.toolbarHeight)
         .padding(.top, windowTopInset)
-        .background(AppColors.surface)
+        .background(AppColors.elevatedSurface)
         .overlay(alignment: .bottom) {
             Divider()
         }
+        .appShadowLight()
     }
 
     private func topBarIconButton(systemName: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: systemName)
-                .font(AppFonts.iconMedium)
-                .foregroundColor(AppColors.textPrimary)
-                .frame(width: 44, height: 44)
-        }
-        .buttonStyle(.plain)
+        SolidIconButton(
+            systemName: systemName,
+            size: AppSpacing.iconButtonSize,
+            backgroundColor: AppColors.brandSurface,
+            action: action
+        )
     }
 }
 

@@ -5,10 +5,15 @@ struct SettingsView: View {
     @StateObject private var viewModel = SettingsViewModel()
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: AppSpacing.xl) {
-                appearanceSection
+        ScrollView(showsIndicators: false) {
+            VStack(spacing: AppSpacing.sectionSpacing) {
+                SettingsHeroHeader(
+                    isPremium: viewModel.isPremium,
+                    planName: viewModel.currentPlanName
+                )
+                
                 membershipSection
+                appearanceSection
                 backupSection
                 accountSection
             }
@@ -16,7 +21,7 @@ struct SettingsView: View {
             .padding(.top, AppSpacing.sm)
             .padding(.bottom, AppSpacing.xxxl)
         }
-        .background(AppColors.background.ignoresSafeArea())
+        .appScreenBackground()
         .navigationTitle(AppStrings.Settings.title)
         .navigationBarTitleDisplayMode(.inline)
         .solidNavigationChrome()
@@ -36,22 +41,35 @@ struct SettingsView: View {
     }
 
     private var appearanceSection: some View {
-        VStack(alignment: .leading, spacing: AppSpacing.sm) {
-            SettingsSectionHeader(title: AppStrings.Settings.appearance)
-
-            SettingsThemePicker(selection: themeBinding)
-
-            Text(appTheme.themePreference.subtitle)
-                .font(AppFonts.footnote)
-                .foregroundColor(AppColors.textSecondary)
-                .padding(.horizontal, AppSpacing.xxs)
+        AppSettingsSection(
+            title: AppStrings.Settings.appearance,
+            subtitle: AppStrings.Settings.themeSectionHint
+        ) {
+            VStack(alignment: .leading, spacing: AppSpacing.md) {
+                SettingsThemePicker(selection: themeBinding)
+                
+                HStack(spacing: AppSpacing.sm) {
+                    Image(systemName: appTheme.themePreference.iconName)
+                        .font(AppFonts.caption)
+                        .foregroundColor(AppColors.primary)
+                    
+                    Text(appTheme.themePreference.subtitle)
+                        .font(AppFonts.footnote)
+                        .foregroundColor(AppColors.textSecondary)
+                        .animation(AppAnimations.easeFast, value: appTheme.themePreference)
+                }
+                .padding(AppSpacing.sm)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(AppColors.brandSurface)
+                .clipShape(RoundedRectangle(cornerRadius: AppSpacing.cornerRadiusSM, style: .continuous))
+            }
         }
     }
 
     private var membershipSection: some View {
         VStack(alignment: .leading, spacing: AppSpacing.sm) {
-            SettingsSectionHeader(title: AppStrings.Settings.subscription)
-
+            AppSectionHeader(title: AppStrings.Settings.subscription)
+            
             SettingsMembershipCard(
                 isPremium: viewModel.isPremium,
                 planName: viewModel.currentPlanName,
@@ -63,50 +81,27 @@ struct SettingsView: View {
     }
 
     private var backupSection: some View {
-        VStack(alignment: .leading, spacing: AppSpacing.sm) {
-            SettingsSectionHeader(title: AppStrings.Cloud.backupTitle)
-
+        AppSettingsSection(title: AppStrings.Cloud.backupTitle, edgeToEdge: true) {
             NavigationLink {
                 CloudBrowseView()
             } label: {
-                HStack(spacing: AppSpacing.sm) {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: AppSpacing.cornerRadiusSM, style: .continuous)
-                            .fill(AppColors.iconBadgeBackground)
-                            .frame(width: AppSpacing.colorIndicatorMedium, height: AppSpacing.colorIndicatorMedium)
-
-                        Image(systemName: AppImages.cloud)
-                            .font(AppFonts.iconSmall)
-                            .foregroundColor(AppColors.primary)
-                    }
-
-                    Text(AppStrings.Cloud.backupTitle)
-                        .font(AppFonts.body)
-                        .foregroundColor(AppColors.textPrimary)
-
-                    Spacer()
-
-                    Image(systemName: AppImages.chevronRight)
-                        .font(AppFonts.caption)
-                        .foregroundColor(AppColors.textTertiary)
-                }
-                .padding(.horizontal, AppSpacing.md)
-                .padding(.vertical, AppSpacing.sm)
-                .contentShape(Rectangle())
+                SettingsLinkRow(
+                    icon: AppImages.cloud,
+                    title: AppStrings.Cloud.backupTitle,
+                    subtitle: AppStrings.Settings.backupSubtitle,
+                    tint: AppColors.primary
+                )
             }
-            .buttonStyle(.plain)
-            .background(AppColors.cardBackground)
-            .clipShape(RoundedRectangle(cornerRadius: AppSpacing.cornerRadiusXL, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: AppSpacing.cornerRadiusXL, style: .continuous)
-                    .stroke(AppColors.separator, lineWidth: AppSpacing.borderThin)
-            )
+            .buttonStyle(AppPressableStyle())
         }
     }
 
-    private var accountSection: some View {        VStack(alignment: .leading, spacing: AppSpacing.sm) {
-            SettingsSectionHeader(title: AppStrings.Settings.account)
-
+    private var accountSection: some View {
+        AppSettingsSection(
+            title: AppStrings.Settings.account,
+            subtitle: AppStrings.Settings.accountSubtitle,
+            edgeToEdge: true
+        ) {
             VStack(spacing: 0) {
                 SettingsActionRow(
                     icon: AppImages.restore,
@@ -115,7 +110,7 @@ struct SettingsView: View {
                     showsDivider: viewModel.isPremium,
                     action: { viewModel.restorePurchases() }
                 )
-
+                
                 if viewModel.isPremium {
                     SettingsActionRow(
                         icon: AppImages.creditCard,
@@ -124,12 +119,6 @@ struct SettingsView: View {
                     )
                 }
             }
-            .background(AppColors.cardBackground)
-            .clipShape(RoundedRectangle(cornerRadius: AppSpacing.cornerRadiusXL, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: AppSpacing.cornerRadiusXL, style: .continuous)
-                    .stroke(AppColors.separator, lineWidth: AppSpacing.borderThin)
-            )
         }
     }
 
@@ -153,21 +142,17 @@ struct SettingsView: View {
     }
 }
 
-private struct SettingsSectionHeader: View {
-    let title: String
-
-    var body: some View {
-        Text(title)
-            .font(AppFonts.captionBold)
-            .foregroundColor(AppColors.textSecondary)
-            .textCase(.uppercase)
-            .padding(.horizontal, AppSpacing.xxs)
-    }
-}
-
-#Preview {
+#Preview("Light") {
     NavigationStack {
         SettingsView()
             .environmentObject(AppTheme.shared)
     }
+}
+
+#Preview("Dark") {
+    NavigationStack {
+        SettingsView()
+            .environmentObject(AppTheme.shared)
+    }
+    .preferredColorScheme(.dark)
 }

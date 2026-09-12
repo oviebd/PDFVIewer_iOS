@@ -67,6 +67,16 @@ struct PDFListItemView: View {
                         .transition(.scale.combined(with: .opacity))
                 }
             }
+            .overlay(alignment: .bottomTrailing) {
+                Text("\(pdf.totalPageCount)")
+                    .font(AppFonts.badge)
+                    .foregroundColor(AppColors.onPrimary)
+                    .padding(.horizontal, AppSpacing.xxs)
+                    .padding(.vertical, AppSpacing.xxs)
+                    .background(AppColors.primary.opacity(0.85))
+                    .clipShape(Capsule())
+                    .padding(AppSpacing.xxs)
+            }
             .shadow(color: AppColors.shadowMedium, radius: AppSpacing.shadowRadiusMedium, x: 0, y: 3)
 
             // Info Section
@@ -107,18 +117,21 @@ struct PDFListItemView: View {
             Spacer()
 
             // Favorite Button
-            Button(action: toggleFavorite) {
+            Button(action: {
+                AppHaptics.light()
+                toggleFavorite()
+            }) {
                 Image(systemName: pdf.isFavorite ? AppImages.heartFill : AppImages.heart)
                     .font(AppFonts.favoriteIcon)
                     .foregroundColor(pdf.isFavorite ? AppColors.favorite : AppColors.inactive)
-                    .frame(width: 36, height: 36)
+                    .frame(width: AppSpacing.colorIndicatorMedium, height: AppSpacing.colorIndicatorMedium)
                     .background(AppColors.buttonBackground)
                     .clipShape(Circle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(AppPressableStyle())
         }
-        .padding(.vertical, AppSpacing.xs)
-        .background(Color.clear)
+        .animation(AppAnimations.smoothSpring, value: isMultiSelectMode)
+        .animation(AppAnimations.smoothSpring, value: isSelected)
     }
 }
 

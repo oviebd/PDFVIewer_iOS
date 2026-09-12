@@ -62,8 +62,10 @@ struct SummarizeView: View {
                 }
                 .padding(AppSpacing.lg)
             }
+            .appScreenBackground()
             .navigationTitle(AppStrings.AI.summarize)
             .navigationBarTitleDisplayMode(.inline)
+            .solidNavigationChrome()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(AppStrings.Navigation.close) { dismiss() }
@@ -92,15 +94,18 @@ struct SummarizeView: View {
     }
 
     private func scopeButton(_ title: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        Button(action: {
+            AppHaptics.light()
+            action()
+        }) {
             Text(title)
                 .font(AppFonts.bodyBold)
                 .foregroundColor(AppColors.textPrimary)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(AppSpacing.md)
-                .background(AppColors.cardBackground)
-                .cornerRadius(AppSpacing.cornerRadiusMD)
+                .appCardStyle(cornerRadius: AppSpacing.cornerRadiusMD)
         }
+        .buttonStyle(AppPressableStyle())
         .disabled(viewModel.state.isLoading)
     }
 

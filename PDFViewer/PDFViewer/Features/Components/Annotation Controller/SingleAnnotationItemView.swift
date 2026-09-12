@@ -34,7 +34,7 @@ struct SingleAnnotationItemView: View {
                 }
 
                 Image(systemName: itemAnnotationSetting.annotationTool.iconName)
-                    .font(.system(size: 20, weight: .medium))
+                    .font(AppFonts.favoriteIcon)
                     .foregroundColor(
                         isSelected ? AppColors.onPrimary : AppColors.toolUnselected
                     )
@@ -46,7 +46,8 @@ struct SingleAnnotationItemView: View {
             alignment: .center
         )
         .contentShape(Rectangle())
-        .buttonStyle(.plain)
+        .buttonStyle(AppPressableStyle())
+        .animation(AppAnimations.easeFast, value: isSelected)
     }
 
     func isExpandable() -> Bool {

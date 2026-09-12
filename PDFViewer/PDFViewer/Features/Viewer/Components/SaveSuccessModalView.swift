@@ -15,83 +15,54 @@ struct SaveSuccessModalView: View {
     let onClose: () -> Void
     
     var body: some View {
-        VStack(spacing: AppSpacing.lg) {
-            // Success Icon
-            ZStack {
-                Circle()
-                    .fill(AppColors.success.opacity(0.1))
-                    .frame(width: 80, height: 80)
+        AppModalCard {
+            VStack(spacing: AppSpacing.lg) {
+                ZStack {
+                    Circle()
+                        .fill(AppColors.success.opacity(0.12))
+                        .frame(width: 80, height: 80)
+                    
+                    Image(systemName: AppImages.checkCircle)
+                        .font(AppFonts.stateIconMedium)
+                        .foregroundColor(AppColors.success)
+                }
+                .padding(.top, AppSpacing.sm)
                 
-                Image(systemName: "checkmark.circle.fill")
-                    .font(.system(size: 48, weight: .bold))
-                    .foregroundColor(AppColors.success)
-            }
-            .padding(.top, AppSpacing.lg)
-            
-            VStack(spacing: AppSpacing.xs) {
-                Text("Success")
-                    .font(AppFonts.headline)
-                    .foregroundColor(AppColors.textPrimary)
-                
-                Text("\"\(fileName)\" is saved successfully at \(fileLocation).")
-                    .font(AppFonts.subheadline)
-                    .foregroundColor(AppColors.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, AppSpacing.lg)
-            }
-            
-            VStack(spacing: AppSpacing.md) {
-                Button(action: onOpenLocation) {
-                    HStack {
-                        Image(systemName: "folder.fill")
-                        Text("Open Location")
-                    }
-                    .font(AppFonts.headline)
-                    .foregroundColor(AppColors.onPrimary)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 50)
-                    .background(AppColors.primary)
-                    .cornerRadius(AppSpacing.cornerRadiusMD)
+                VStack(spacing: AppSpacing.xs) {
+                    Text(AppStrings.Viewer.success)
+                        .font(AppFonts.modalTitle)
+                        .foregroundColor(AppColors.textPrimary)
+                    
+                    Text(AppStrings.Viewer.saveSuccessMessage(fileName, fileLocation))
+                        .subheadlineStyle()
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, AppSpacing.sm)
                 }
                 
-                HStack(spacing: AppSpacing.md) {
-                    Button(action: onShare) {
-                        HStack {
-                            Image(systemName: "square.and.arrow.up")
-                            Text("Share")
-                        }
-                        .font(AppFonts.headline)
-                        .foregroundColor(AppColors.primary)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 50)
-                        .background(AppColors.primary.opacity(0.1))
-                        .cornerRadius(AppSpacing.cornerRadiusMD)
+                VStack(spacing: AppSpacing.md) {
+                    AppPrimaryButton(title: AppStrings.Viewer.openLocation, icon: "folder.fill") {
+                        onOpenLocation()
                     }
                     
-                    Button(action: onClose) {
-                        Text("Close")
-                            .font(AppFonts.headline)
-                            .foregroundColor(AppColors.textSecondary)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 50)
-                            .background(AppColors.surfaceSecondary)
-                            .cornerRadius(AppSpacing.cornerRadiusMD)
+                    HStack(spacing: AppSpacing.md) {
+                        AppAccentOutlineButton(title: AppStrings.Viewer.share, icon: AppImages.download) {
+                            onShare()
+                        }
+                        
+                        AppSecondaryButton(title: AppStrings.Navigation.close, isFullWidth: true) {
+                            onClose()
+                        }
                     }
                 }
             }
-            .padding(.horizontal, AppSpacing.lg)
-            .padding(.bottom, AppSpacing.xl)
         }
-        .background(AppColors.surface)
-        .cornerRadius(AppSpacing.cornerRadiusLG)
-        .padding(AppSpacing.lg)
-        .shadow(color: AppColors.shadowHeavy.opacity(0.2), radius: 20, x: 0, y: 10)
+        .transition(AppAnimations.fadeScale)
     }
 }
 
 #Preview {
     ZStack {
-        Color.black.opacity(0.3).ignoresSafeArea()
+        AppColors.scrim.ignoresSafeArea()
         SaveSuccessModalView(
             fileName: "Document_annotated.pdf",
             fileLocation: "/Documents/PDFs",
@@ -99,5 +70,6 @@ struct SaveSuccessModalView: View {
             onShare: {},
             onClose: {}
         )
+        .padding(AppSpacing.lg)
     }
 }

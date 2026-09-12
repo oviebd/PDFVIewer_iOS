@@ -111,6 +111,58 @@ enum AppFonts {
     static var favoriteIcon: Font {
         .system(size: 20, weight: .medium)
     }
+    
+    // MARK: - Display Tokens
+    
+    /// Section header in settings and grouped screens
+    static var sectionTitle: Font {
+        .footnote.weight(.semibold)
+    }
+    
+    /// Card / list item title
+    static var cardTitle: Font {
+        .headline
+    }
+    
+    /// Metadata line (author, page count, timestamps)
+    static var metadata: Font {
+        .subheadline
+    }
+    
+    /// Small badge / count label
+    static var badge: Font {
+        .caption2.weight(.semibold)
+    }
+    
+    /// Modal title
+    static var modalTitle: Font {
+        .title3.weight(.bold)
+    }
+    
+    /// Primary button label
+    static var buttonLabel: Font {
+        .headline
+    }
+    
+    /// Splash screen app name
+    static var splashTitle: Font {
+        .largeTitle.weight(.bold)
+    }
+    
+    /// Splash screen logo icon
+    static var splashIcon: Font {
+        .system(size: AppSpacing.xxxl, weight: .semibold)
+    }
+    
+    /// Large success / empty state icon
+    static var stateIconLarge: Font {
+        .system(size: 64)
+    }
+    
+    /// Medium state icon (modals)
+    static var stateIconMedium: Font {
+        .system(size: 48, weight: .bold)
+    }
 }
 
 // MARK: - Text Style Modifiers
@@ -141,6 +193,28 @@ extension View {
         self
             .font(AppFonts.title2)
             .fontWeight(.semibold)
+            .foregroundColor(AppColors.textPrimary)
+    }
+    
+    /// Apply section header style (settings, grouped lists)
+    func sectionHeaderStyle() -> some View {
+        self
+            .font(AppFonts.sectionTitle)
+            .foregroundColor(AppColors.textSecondary)
+            .textCase(.uppercase)
+    }
+    
+    /// Apply primary button label style
+    func primaryButtonLabelStyle() -> some View {
+        self
+            .font(AppFonts.buttonLabel)
+            .foregroundColor(AppColors.onPrimary)
+    }
+    
+    /// Apply card title style
+    func cardTitleStyle() -> some View {
+        self
+            .font(AppFonts.cardTitle)
             .foregroundColor(AppColors.textPrimary)
     }
 }

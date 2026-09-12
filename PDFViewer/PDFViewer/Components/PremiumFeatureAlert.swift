@@ -15,80 +15,56 @@ struct PremiumFeatureAlert: View {
     
     var body: some View {
         ZStack {
-            Color.black.opacity(0.001)
+            AppColors.tapCatcher
                 .ignoresSafeArea()
-                .onTapGesture {
-                    onCancel()
-                }
+                .onTapGesture { onCancel() }
             
-            VStack(spacing: 20) {
-                ZStack {
-                    Circle()
-                        .fill(AppColors.iconBadgeBackground)
-                        .frame(width: 70, height: 70)
-
-                    Image(systemName: "sparkles")
-                        .font(.system(size: 32, weight: .semibold))
-                        .foregroundColor(AppColors.primary)
-                }
-                .padding(.top, 8)
-                
-                Text(title)
-                    .font(.title3)
-                    .fontWeight(.bold)
-                    .foregroundColor(AppColors.textPrimary)
-                
-                Text(message)
-                    .font(.subheadline)
-                    .foregroundColor(AppColors.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 16)
-                
-                HStack(spacing: 12) {
-                    Button(action: onCancel) {
-                        Text(AppStrings.Navigation.cancel)
-                            .font(.headline)
-                            .foregroundColor(AppColors.textPrimary)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 50)
-                            .background(AppColors.secondaryButtonBackground)
-                            .cornerRadius(14)
-                    }
-                    
-                    Button(action: onUpgrade) {
-                        Text("Upgrade")
-                            .font(.headline)
-                            .foregroundColor(AppColors.onPrimary)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 50)
-                            .background(
+            AppModalCard {
+                VStack(spacing: AppSpacing.lg) {
+                    ZStack {
+                        Circle()
+                            .fill(
                                 LinearGradient(
-                                    gradient: Gradient(colors: AppColors.premiumGradient),
-                                    startPoint: .leading,
-                                    endPoint: .trailing
+                                    colors: AppColors.premiumGradient.map { $0.opacity(0.2) },
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
                                 )
                             )
-                            .cornerRadius(14)
-                            .shadow(color: AppColors.primary.opacity(0.3), radius: 6, x: 0, y: 3)
+                            .frame(width: 70, height: 70)
+
+                        Image(systemName: AppImages.ai)
+                            .font(AppFonts.iconLarge)
+                            .foregroundStyle(
+                                LinearGradient(colors: AppColors.premiumGradient, startPoint: .leading, endPoint: .trailing)
+                            )
+                    }
+                    
+                    VStack(spacing: AppSpacing.xs) {
+                        Text(title)
+                            .font(AppFonts.modalTitle)
+                            .foregroundColor(AppColors.textPrimary)
+                        
+                        Text(message)
+                            .subheadlineStyle()
+                            .multilineTextAlignment(.center)
+                    }
+                    
+                    HStack(spacing: AppSpacing.sm) {
+                        AppSecondaryButton(title: AppStrings.Navigation.cancel, action: onCancel)
+                        AppPrimaryButton(title: AppStrings.Premium.upgrade, action: onUpgrade)
                     }
                 }
-                .padding(.horizontal, 16)
-                .padding(.bottom, 20)
             }
             .frame(maxWidth: 320)
-            .background(AppColors.cardBackground)
-            .cornerRadius(24)
-            .padding(.horizontal, 40)
+            .padding(.horizontal, AppSpacing.xxxl)
         }
     }
 }
 
-// MARK: - View Extension for Easy Use
-
 extension View {
     func premiumFeatureAlert(
         isPresented: Binding<Bool>,
-        title: String = "Premium Feature",
+        title: String = AppStrings.Premium.featureTitle,
         message: String,
         onUpgrade: @escaping () -> Void
     ) -> some View {
@@ -107,11 +83,11 @@ extension View {
                         isPresented.wrappedValue = false
                     }
                 )
-                .transition(.opacity.combined(with: .scale(scale: 0.9)))
+                .transition(AppAnimations.fadeScale)
                 .zIndex(100)
             }
         }
-        .animation(.spring(response: 0.3, dampingFraction: 0.8), value: isPresented.wrappedValue)
+        .animation(AppAnimations.modalSpring, value: isPresented.wrappedValue)
     }
 }
 
@@ -120,10 +96,10 @@ extension View {
         AppColors.background.ignoresSafeArea()
         
         PremiumFeatureAlert(
-            title: "Premium Feature",
-            message: "Free users can create only one profile.\nUpgrade to Premium to add more profiles.",
-            onUpgrade: { print("Upgrade tapped") },
-            onCancel: { print("Cancel tapped") }
+            title: AppStrings.Premium.featureTitle,
+            message: "Upgrade to unlock this feature.",
+            onUpgrade: {},
+            onCancel: {}
         )
     }
 }

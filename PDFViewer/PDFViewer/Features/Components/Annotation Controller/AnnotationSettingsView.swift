@@ -24,7 +24,7 @@ struct AnnotationSettingsView: View {
                 endValue: 50,
                 currentValue: annotationSetting.lineWidth,
                 iconName: AppImages.lineSettings,
-                iconColor: annotationSetting.color
+                iconColor: Color(annotationSetting.color)
             ) { newValue in
                 annotationSetting.lineWidth = newValue
             }
@@ -46,20 +46,23 @@ struct AnnotationSettingsView: View {
             }
 
             Button(action: {
-                withAnimation {
+                AppHaptics.light()
+                withAnimation(AppAnimations.smoothSpring) {
                     onDataChanged?()
                     showPalette = false
                 }
             }) {
                 Text(AppStrings.Navigation.ok)
-                    .foregroundColor(AppColors.onPrimary)
+                    .primaryButtonLabelStyle()
                     .padding(.horizontal, AppSpacing.lg)
-                    .padding(.vertical, 5)
+                    .padding(.vertical, AppSpacing.xs)
                     .background(AppColors.primary)
-                    .cornerRadius(AppSpacing.cornerRadiusXS)
+                    .clipShape(RoundedRectangle(cornerRadius: AppSpacing.cornerRadiusSM, style: .continuous))
             }
+            .buttonStyle(AppPressableStyle())
         }
-        .padding()
+        .padding(AppSpacing.md)
+        .appScreenBackground()
     }
 }
 

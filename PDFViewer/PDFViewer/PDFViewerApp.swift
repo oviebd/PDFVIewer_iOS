@@ -13,8 +13,8 @@ import RevenueCat
 struct PDFViewerApp: App {
     @StateObject private var drawingToolManager: DrawingToolManager
     @StateObject private var appTheme = AppTheme.shared
+    @State private var showSplash = true
 
-  
     init() {
         let pdfSettings: [PDFAnnotationSetting] = [
             PDFAnnotationSetting(annotationTool: .none, lineWidth: 0.0, color: .clear, isExpandable: false),
@@ -34,13 +34,25 @@ struct PDFViewerApp: App {
 
     var body: some Scene {
         WindowGroup {
-            PDFListView()
-                .environmentObject(drawingToolManager)
-                .environmentObject(appTheme)
-                .preferredColorScheme(appTheme.preferredColorScheme)
-                .onChange(of: appTheme.themePreference) { _ in
-                    SolidChrome.configureAppearance()
+            ZStack {
+                PDFListView()
+                    .environmentObject(drawingToolManager)
+                    .environmentObject(appTheme)
+
+                if showSplash {
+                    SplashView {
+                        withAnimation(AppAnimations.easeNormal) {
+                            showSplash = false
+                        }
+                    }
+                    .transition(.opacity)
+                    .zIndex(1)
                 }
+            }
+            .preferredColorScheme(showSplash ? .dark : appTheme.preferredColorScheme)
+            .onChange(of: appTheme.themePreference) { _ in
+                SolidChrome.configureAppearance()
+            }
         }
     }
 }

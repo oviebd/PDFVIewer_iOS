@@ -24,59 +24,60 @@ enum AIFeatureRoute: Identifiable {
 struct AIAssistantSheet: View {
     let onSelect: (AIFeatureRoute) -> Void
 
+    private let columns = [
+        GridItem(.flexible(), spacing: AppSpacing.sm),
+        GridItem(.flexible(), spacing: AppSpacing.sm)
+    ]
+
     var body: some View {
         VStack(alignment: .leading, spacing: AppSpacing.lg) {
             VStack(alignment: .leading, spacing: AppSpacing.xxs) {
                 Text(AppStrings.AI.assistantTitle)
-                    .font(AppFonts.title)
+                    .font(AppFonts.title2)
                     .foregroundColor(AppColors.textPrimary)
                 Text(AppStrings.AI.assistantSubtitle)
-                    .font(AppFonts.body)
-                    .foregroundColor(AppColors.textSecondary)
+                    .subheadlineStyle()
             }
 
-            VStack(spacing: AppSpacing.sm) {
-                aiButton(title: AppStrings.AI.explain, icon: "text.quote") {
-                    onSelect(.explain)
-                }
-                aiButton(title: AppStrings.AI.askPDF, icon: "bubble.left.and.bubble.right") {
-                    onSelect(.chat)
-                }
-                aiButton(title: AppStrings.AI.smartSearch, icon: AppImages.search) {
-                    onSelect(.search)
-                }
-                aiButton(title: AppStrings.AI.summarize, icon: "doc.text") {
-                    onSelect(.summarize)
-                }
+            LazyVGrid(columns: columns, spacing: AppSpacing.sm) {
+                aiTile(title: AppStrings.AI.explain, icon: "text.quote", route: .explain)
+                aiTile(title: AppStrings.AI.askPDF, icon: "bubble.left.and.bubble.right", route: .chat)
+                aiTile(title: AppStrings.AI.smartSearch, icon: AppImages.search, route: .search)
+                aiTile(title: AppStrings.AI.summarize, icon: "doc.text", route: .summarize)
             }
 
             Text(AppStrings.AI.disclaimer)
-                .font(AppFonts.caption)
-                .foregroundColor(AppColors.textTertiary)
+                .captionStyle()
         }
         .padding(AppSpacing.lg)
+        .appScreenBackground()
         .presentationDetents([.medium])
         .presentationDragIndicator(.visible)
     }
 
-    private func aiButton(title: String, icon: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: AppSpacing.md) {
-                Image(systemName: icon)
-                    .font(AppFonts.iconMedium)
-                    .foregroundColor(AppColors.primary)
-                    .frame(width: AppSpacing.xl)
+    private func aiTile(title: String, icon: String, route: AIFeatureRoute) -> some View {
+        Button {
+            AppHaptics.light()
+            onSelect(route)
+        } label: {
+            VStack(spacing: AppSpacing.sm) {
+                AppIconBadge(systemName: icon, size: AppSpacing.colorIndicatorContainer, iconFont: AppFonts.iconMedium)
+
                 Text(title)
                     .font(AppFonts.bodyBold)
                     .foregroundColor(AppColors.textPrimary)
-                Spacer()
-                Image(systemName: "chevron.right")
-                    .font(AppFonts.caption)
-                    .foregroundColor(AppColors.textTertiary)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.85)
             }
+            .frame(maxWidth: .infinity)
             .padding(AppSpacing.md)
-            .background(AppColors.cardBackground)
-            .cornerRadius(AppSpacing.cornerRadiusMD)
+            .appCardStyle(cornerRadius: AppSpacing.cornerRadiusLG)
         }
+        .buttonStyle(AppPressableStyle())
     }
+}
+
+#Preview {
+    AIAssistantSheet { _ in }
 }

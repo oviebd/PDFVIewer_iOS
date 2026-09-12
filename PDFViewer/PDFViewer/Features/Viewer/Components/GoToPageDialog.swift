@@ -16,89 +16,64 @@ struct GoToPageDialog: View {
     @State private var errorMessage: String? = nil
 
     var body: some View {
-        ZStack {
-            // Dimmed background
-            Color.black.opacity(0.4)
-                .edgesIgnoringSafeArea(.all)
-                .onTapGesture {
-                    isPresented = false
-                }
-
-            // Dialog Card
-            VStack(spacing: AppSpacing.lg) {
-                Text("Go to Page")
-                    .font(AppFonts.headline)
-                    .foregroundColor(AppColors.textPrimary)
-
-                VStack(alignment: .leading, spacing: AppSpacing.xs) {
-                    TextField("Page number", text: $inputPage)
-                        .keyboardType(.numberPad)
-                        .padding(AppSpacing.md)
-                        .background(AppColors.surfaceSecondary)
-                        .cornerRadius(AppSpacing.cornerRadiusSM)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: AppSpacing.cornerRadiusSM)
-                                .stroke(errorMessage != nil ? AppColors.error : AppColors.separator, lineWidth: 1)
-                        )
+        AppModalContainer(isPresented: $isPresented) {
+            AppModalCard {
+                VStack(spacing: AppSpacing.lg) {
+                    Text(AppStrings.Viewer.goToPage)
+                        .font(AppFonts.modalTitle)
                         .foregroundColor(AppColors.textPrimary)
 
-                    HStack {
-                        Text("Total pages: \(totalPages)")
-                            .font(AppFonts.caption)
-                            .foregroundColor(AppColors.textSecondary)
+                    VStack(alignment: .leading, spacing: AppSpacing.xs) {
+                        TextField(AppStrings.Viewer.pageNumberPlaceholder, text: $inputPage)
+                            .keyboardType(.numberPad)
+                            .padding(AppSpacing.md)
+                            .background(AppColors.surfaceSecondary)
+                            .clipShape(RoundedRectangle(cornerRadius: AppSpacing.cornerRadiusSM, style: .continuous))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: AppSpacing.cornerRadiusSM, style: .continuous)
+                                    .stroke(errorMessage != nil ? AppColors.error : AppColors.separator, lineWidth: AppSpacing.borderNormal)
+                            )
+                            .foregroundColor(AppColors.textPrimary)
+
+                        HStack {
+                            Text(AppStrings.Viewer.totalPages(totalPages))
+                                .captionStyle()
+                            
+                            Spacer()
+                            
+                            if let error = errorMessage {
+                                Text(error)
+                                    .font(AppFonts.caption)
+                                    .foregroundColor(AppColors.error)
+                            }
+                        }
+                    }
+
+                    HStack(spacing: AppSpacing.md) {
+                        AppSecondaryButton(title: AppStrings.Navigation.cancel, isFullWidth: true) {
+                            isPresented = false
+                        }
                         
-                        Spacer()
-                        
-                        if let error = errorMessage {
-                            Text(error)
-                                .font(AppFonts.caption)
-                                .foregroundColor(AppColors.error)
+                        AppPrimaryButton(title: AppStrings.Viewer.go, isFullWidth: true) {
+                            validateAndGo()
                         }
                     }
                 }
-
-                HStack(spacing: AppSpacing.md) {
-                    Button(action: {
-                        isPresented = false
-                    }) {
-                        Text("Cancel")
-                            .font(AppFonts.footnote)
-                            .foregroundColor(AppColors.textSecondary)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, AppSpacing.sm)
-                            .background(AppColors.surfaceSecondary)
-                            .cornerRadius(AppSpacing.cornerRadiusSM)
-                    }
-
-                    Button(action: validateAndGo) {
-                        Text("Go")
-                            .font(AppFonts.footnote)
-                            .foregroundColor(AppColors.onPrimary)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, AppSpacing.sm)
-                            .background(AppColors.primary)
-                            .cornerRadius(AppSpacing.cornerRadiusSM)
-                    }
-                }
             }
-            .padding(AppSpacing.xl)
-            .background(AppColors.surface)
-            .cornerRadius(AppSpacing.cornerRadiusLG)
-            .shadow(color: AppColors.shadowHeavy, radius: 10)
-            .padding(.horizontal, AppSpacing.xxxl)
         }
     }
 
     private func validateAndGo() {
         guard let page = Int(inputPage) else {
-            errorMessage = "Please enter a valid number"
+            errorMessage = AppStrings.Viewer.invalidPageNumber()
             return
         }
 
         if page < 1 || page > totalPages {
-            errorMessage = "Page range: 1 to \(totalPages)"
+            errorMessage = AppStrings.Viewer.pageRange(totalPages)
         } else {
             errorMessage = nil
+            AppHaptics.success()
             onGo(page)
             isPresented = false
         }

@@ -14,12 +14,21 @@ struct BrightnessSettingPopupView: View {
     var onDataChanged: ((CGFloat) -> Void)?
 
     var body: some View {
-        VStack(spacing: 16) {
-            CustomSliderView(title: "Set Brightness", startValue: 20, endValue: 100, currentValue: value, iconName: "sun.max.fill", iconColor: UIColor.blue) { newValue in
+        VStack(spacing: AppSpacing.md) {
+            CustomSliderView(
+                title: AppStrings.Viewer.setBrightness,
+                startValue: 20,
+                endValue: 100,
+                currentValue: value,
+                iconName: AppImages.brightness,
+                iconColor: AppColors.brandSecondary
+            ) { newValue in
                 value = newValue
                 onDataChanged?(value)
             }
-        }.padding()
+        }
+        .padding(AppSpacing.md)
+        .appScreenBackground()
     }
 }
 

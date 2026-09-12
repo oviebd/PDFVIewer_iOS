@@ -23,10 +23,9 @@ struct ExplainView: View {
 
                     switch viewModel.state {
                     case .idle:
-                        Button(AppStrings.AI.explain) {
+                        AppPrimaryButton(title: AppStrings.AI.explain, isFullWidth: false) {
                             viewModel.explain(documentURL: documentURL)
                         }
-                        .buttonStyle(.borderedProminent)
                     case .generating:
                         AIStateView(message: AppStrings.AI.generating)
                     case .success(let explanation):
@@ -56,8 +55,10 @@ struct ExplainView: View {
                 }
                 .padding(AppSpacing.lg)
             }
+            .appScreenBackground()
             .navigationTitle(AppStrings.AI.explain)
             .navigationBarTitleDisplayMode(.inline)
+            .solidNavigationChrome()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(AppStrings.Navigation.close) { dismiss() }
@@ -80,15 +81,13 @@ struct ExplainView: View {
     private func section(title: String, content: String) -> some View {
         VStack(alignment: .leading, spacing: AppSpacing.xs) {
             Text(title)
-                .font(AppFonts.captionBold)
-                .foregroundColor(AppColors.textSecondary)
+                .sectionHeaderStyle()
             Text(content)
                 .font(AppFonts.body)
                 .foregroundColor(AppColors.textPrimary)
                 .padding(AppSpacing.md)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(AppColors.cardBackground)
-                .cornerRadius(AppSpacing.cornerRadiusMD)
+                .appCardStyle(cornerRadius: AppSpacing.cornerRadiusMD)
         }
     }
 }

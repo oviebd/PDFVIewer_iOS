@@ -3,9 +3,6 @@
 //  PDFViewer
 //
 //  Step 5 — Browse PDFs backed up to iCloud and import them locally.
-//  Handles premium / signed-out / loading / empty / populated states.
-//  Pushed inside the existing navigation stack (from Settings), so it does
-//  not create its own NavigationStack.
 //
 
 import SwiftUI
@@ -18,17 +15,16 @@ struct CloudBrowseView: View {
         _viewModel = StateObject(wrappedValue: viewModel)
     }
 
-    /// App entry point — builds its own cloud stack.
     init() {
         _viewModel = StateObject(wrappedValue: CloudSyncViewModel(coordinator: .makeDefault()))
     }
 
     var body: some View {
         ZStack {
-            AppColors.background.ignoresSafeArea()
             content
-            toastOverlay
         }
+        .appScreenBackground()
+        .appToast(message: viewModel.toastMessage)
         .navigationTitle(AppStrings.Cloud.browseTitle)
         .navigationBarTitleDisplayMode(.inline)
         .solidNavigationChrome()
@@ -53,17 +49,17 @@ struct CloudBrowseView: View {
         if !viewModel.isPremium {
             premiumState
         } else if !viewModel.isAvailable {
-            infoState(
+            AppEmptyState(
                 icon: AppImages.cloudSlash,
                 title: AppStrings.Cloud.signedOutTitle,
                 subtitle: AppStrings.Cloud.signedOutSubtitle
             )
         } else if viewModel.isLoading && viewModel.remoteItems.isEmpty {
-            loadingState
+            AppLoadingState(message: AppStrings.Cloud.loading)
         } else if let error = viewModel.errorMessage, viewModel.remoteItems.isEmpty {
             errorState(error)
         } else if viewModel.remoteItems.isEmpty {
-            infoState(
+            AppEmptyState(
                 icon: AppImages.cloud,
                 title: AppStrings.Cloud.emptyTitle,
                 subtitle: AppStrings.Cloud.emptySubtitle
@@ -82,124 +78,42 @@ struct CloudBrowseView: View {
                     isInFlight: viewModel.isInFlight(item),
                     onImport: { viewModel.importItem(item) }
                 )
-                .listRowInsets(EdgeInsets(top: AppSpacing.xs, leading: AppSpacing.md, bottom: AppSpacing.xs, trailing: AppSpacing.md))
-                .listRowBackground(AppColors.background)
+                .listRowInsets(EdgeInsets(
+                    top: AppSpacing.xxs,
+                    leading: AppSpacing.listCardInset,
+                    bottom: AppSpacing.xxs,
+                    trailing: AppSpacing.listCardInset
+                ))
+                .listRowSeparator(.hidden)
+                .listRowBackground(Color.clear)
             }
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
-        .background(AppColors.background)
         .refreshable { viewModel.refresh() }
     }
 
-    // MARK: - States
-
     private var premiumState: some View {
-        VStack(spacing: AppSpacing.lg) {
-            iconCircle(AppImages.cloud)
-            Text(AppStrings.Cloud.premiumTitle)
-                .font(AppFonts.title2)
-                .fontWeight(.semibold)
-                .foregroundColor(AppColors.textPrimary)
-                .multilineTextAlignment(.center)
-            Text(AppStrings.Cloud.premiumSubtitle)
-                .font(AppFonts.subheadline)
-                .foregroundColor(AppColors.textSecondary)
-                .multilineTextAlignment(.center)
-            Button {
-                showPaywall = true
-            } label: {
-                Text(AppStrings.Cloud.premiumUpgrade)
-                    .font(AppFonts.headline)
-                    .foregroundColor(AppColors.onPrimary)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: AppSpacing.buttonHeight)
-                    .background(
-                        LinearGradient(colors: AppColors.premiumGradient, startPoint: .leading, endPoint: .trailing)
-                    )
-                    .clipShape(RoundedRectangle(cornerRadius: AppSpacing.cornerRadiusLG, style: .continuous))
-            }
-            .buttonStyle(.plain)
-            .padding(.top, AppSpacing.xs)
+        AppEmptyState(
+            icon: AppImages.cloud,
+            title: AppStrings.Cloud.premiumTitle,
+            subtitle: AppStrings.Cloud.premiumSubtitle,
+            actionTitle: AppStrings.Cloud.premiumUpgrade
+        ) {
+            showPaywall = true
         }
-        .padding(AppSpacing.xl)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-
-    private func infoState(icon: String, title: String, subtitle: String) -> some View {
-        VStack(spacing: AppSpacing.md) {
-            iconCircle(icon)
-            Text(title)
-                .font(AppFonts.title2)
-                .fontWeight(.semibold)
-                .foregroundColor(AppColors.textPrimary)
-                .multilineTextAlignment(.center)
-            Text(subtitle)
-                .font(AppFonts.subheadline)
-                .foregroundColor(AppColors.textSecondary)
-                .multilineTextAlignment(.center)
-        }
-        .padding(AppSpacing.xl)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-
-    private var loadingState: some View {
-        VStack(spacing: AppSpacing.md) {
-            ProgressView()
-            Text(AppStrings.Cloud.loading)
-                .font(AppFonts.subheadline)
-                .foregroundColor(AppColors.textSecondary)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private func errorState(_ message: String) -> some View {
-        VStack(spacing: AppSpacing.md) {
-            iconCircle(AppImages.cloudSlash)
-            Text(message)
-                .font(AppFonts.subheadline)
-                .foregroundColor(AppColors.textSecondary)
-                .multilineTextAlignment(.center)
-            Button(AppStrings.Cloud.retry) { viewModel.refresh() }
-                .font(AppFonts.headline)
-                .foregroundColor(AppColors.primary)
-        }
-        .padding(AppSpacing.xl)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-
-    private func iconCircle(_ icon: String) -> some View {
-        ZStack {
-            Circle()
-                .fill(AppColors.iconBadgeBackground)
-                .frame(width: 88, height: 88)
-            Image(systemName: icon)
-                .font(.system(size: 40, weight: .semibold))
-                .foregroundColor(AppColors.primary)
-        }
-    }
-
-    @ViewBuilder
-    private var toastOverlay: some View {
-        if let message = viewModel.toastMessage {
-            VStack {
-                Spacer()
-                Text(message)
-                    .font(AppFonts.subheadline)
-                    .foregroundColor(AppColors.onPrimary)
-                    .padding(.horizontal, AppSpacing.md)
-                    .padding(.vertical, AppSpacing.sm)
-                    .background(
-                        Capsule()
-                            .fill(AppColors.toastBackground)
-                            .shadow(radius: AppSpacing.shadowRadiusLight)
-                    )
-                    .padding(.bottom, AppSpacing.xxxl)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+        VStack(spacing: AppSpacing.lg) {
+            AppEmptyState(
+                icon: AppImages.cloudSlash,
+                title: message,
+                subtitle: ""
+            )
+            AppSecondaryButton(title: AppStrings.Cloud.retry, isFullWidth: false) {
+                viewModel.refresh()
             }
-            .frame(maxWidth: .infinity)
-            .animation(.spring(), value: viewModel.toastMessage)
-            .zIndex(100)
         }
     }
 }
@@ -212,32 +126,32 @@ private struct CloudBrowseRow: View {
     let isInFlight: Bool
     let onImport: () -> Void
 
+    @State private var isPressed = false
+
     var body: some View {
         HStack(spacing: AppSpacing.sm) {
             thumbnail
 
             VStack(alignment: .leading, spacing: AppSpacing.xxs) {
                 Text(item.title)
-                    .font(AppFonts.headline)
-                    .foregroundColor(AppColors.textPrimary)
+                    .cardTitleStyle()
                     .lineLimit(1)
 
                 HStack(spacing: AppSpacing.xxs) {
                     Text(AppStrings.PDFInfo.pageCount(item.pageCount))
-                        .font(AppFonts.subheadline)
+                        .font(AppFonts.metadata)
                         .foregroundColor(AppColors.textSecondary)
                     if let size = formattedSize {
                         Text("•").foregroundColor(AppColors.textTertiary)
                         Text(size)
-                            .font(AppFonts.subheadline)
+                            .font(AppFonts.metadata)
                             .foregroundColor(AppColors.textSecondary)
                     }
                 }
 
                 if item.hasAnnotations {
-                    Text("Includes annotations")
-                        .font(AppFonts.caption)
-                        .foregroundColor(AppColors.textTertiary)
+                    Text(AppStrings.Cloud.includesAnnotations)
+                        .captionStyle()
                 }
             }
 
@@ -245,8 +159,24 @@ private struct CloudBrowseRow: View {
 
             trailingControl
         }
-        .padding(.vertical, AppSpacing.xs)
+        .padding(AppSpacing.sm)
+        .background(
+            RoundedRectangle(cornerRadius: AppSpacing.cornerRadiusLG, style: .continuous)
+                .fill(AppColors.cardBackground)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: AppSpacing.cornerRadiusLG, style: .continuous)
+                .stroke(AppColors.separator.opacity(0.3), lineWidth: AppSpacing.borderThin)
+        )
+        .appShadowLight()
+        .scaleEffect(isPressed ? 0.98 : 1.0)
+        .animation(AppAnimations.quickSpring, value: isPressed)
         .contentShape(Rectangle())
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 0)
+                .onChanged { _ in isPressed = true }
+                .onEnded { _ in isPressed = false }
+        )
     }
 
     private var thumbnail: some View {
@@ -265,7 +195,7 @@ private struct CloudBrowseRow: View {
             }
         }
         .frame(width: AppSpacing.thumbnailWidth, height: AppSpacing.thumbnailHeight)
-        .clipShape(RoundedRectangle(cornerRadius: AppSpacing.cornerRadiusMD))
+        .clipShape(RoundedRectangle(cornerRadius: AppSpacing.cornerRadiusMD, style: .continuous))
     }
 
     @ViewBuilder
@@ -278,12 +208,15 @@ private struct CloudBrowseRow: View {
                 .foregroundColor(AppColors.success)
                 .labelStyle(.titleAndIcon)
         } else {
-            Button(action: onImport) {
+            Button(action: {
+                AppHaptics.light()
+                onImport()
+            }) {
                 Label(AppStrings.Cloud.importAction, systemImage: AppImages.cloudDownload)
                     .font(AppFonts.subheadline)
                     .foregroundColor(AppColors.primary)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(AppPressableStyle())
         }
     }
 
@@ -293,11 +226,7 @@ private struct CloudBrowseRow: View {
     }
 }
 
-// MARK: - App wiring
-
 extension CloudSyncCoordinator {
-    /// Builds a coordinator backed by the app's Core Data store and the real
-    /// iCloud container. Mirrors how `PDFListView` constructs its stack.
     @MainActor
     static func makeDefault() -> CloudSyncCoordinator {
         let store = try! PDFLocalDataStore()

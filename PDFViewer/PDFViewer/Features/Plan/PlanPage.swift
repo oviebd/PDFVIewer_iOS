@@ -18,17 +18,18 @@ struct PlanPage: View {
                     }
             }
             
-            Button(action: {
-                dismiss()
-            }) {
-                Image(systemName: "xmark.circle.fill")
-                    .font(.system(size: 30))
-                    .foregroundColor(.secondary)
-                    .padding()
-            }
-            .padding(.top, 10)
-            .padding(.trailing, 10)
+            SolidIconButton(
+                systemName: AppImages.close,
+                size: AppSpacing.iconButtonSize,
+                iconSize: AppFonts.title2,
+                backgroundColor: AppColors.elevatedSurface,
+                foregroundColor: AppColors.textSecondary,
+                action: { dismiss() }
+            )
+            .padding(.top, AppSpacing.lg + 25)
+            .padding(.trailing, AppSpacing.md)
         }
+        .appScreenBackground()
         .ignoresSafeArea(.all, edges: .top)
     }
 }

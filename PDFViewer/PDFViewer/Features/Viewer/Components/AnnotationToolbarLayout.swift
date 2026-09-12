@@ -33,7 +33,7 @@ struct ToolbarIconButton: View {
             alignment: .center
         )
         .contentShape(Rectangle())
-        .buttonStyle(.plain)
+        .buttonStyle(AppPressableStyle())
         .disabled(!isEnabled)
     }
 }
@@ -67,12 +67,13 @@ struct AnnotationBottomBar<Content: View>: View {
         .padding(.vertical, AnnotationToolbarLayout.barVerticalPadding)
         .background(
             Capsule(style: .continuous)
-                .fill(AppColors.surface)
+                .fill(AppColors.elevatedSurface)
                 .overlay(
                     Capsule(style: .continuous)
-                        .stroke(AppColors.separator, lineWidth: AppSpacing.borderThin)
+                        .stroke(AppColors.separator.opacity(0.4), lineWidth: AppSpacing.borderThin)
                 )
         )
+        .appShadowMedium()
         .frame(maxWidth: .infinity, alignment: .center)
         .padding(.horizontal, AppSpacing.md)
     }

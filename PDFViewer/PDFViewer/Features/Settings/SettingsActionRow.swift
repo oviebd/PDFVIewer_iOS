@@ -3,6 +3,7 @@ import SwiftUI
 struct SettingsActionRow: View {
     let icon: String
     let title: String
+    var subtitle: String? = nil
     var isLoading: Bool = false
     var showsDivider: Bool = false
     let action: () -> Void
@@ -10,47 +11,44 @@ struct SettingsActionRow: View {
     var body: some View {
         Button(action: action) {
             VStack(spacing: 0) {
-                HStack(spacing: AppSpacing.sm) {
-                    iconBadge
-
-                    Text(title)
-                        .font(AppFonts.body)
-                        .foregroundColor(AppColors.textPrimary)
-
+                HStack(spacing: AppSpacing.md) {
+                    AppIconBadge(systemName: icon)
+                    
+                    VStack(alignment: .leading, spacing: AppSpacing.xxs) {
+                        Text(title)
+                            .font(AppFonts.body.weight(.medium))
+                            .foregroundColor(AppColors.textPrimary)
+                        
+                        if let subtitle {
+                            Text(subtitle)
+                                .font(AppFonts.caption)
+                                .foregroundColor(AppColors.textSecondary)
+                        }
+                    }
+                    
                     Spacer()
-
+                    
                     if isLoading {
                         ProgressView()
+                            .tint(AppColors.primary)
                     } else {
                         Image(systemName: AppImages.chevronRight)
-                            .font(AppFonts.caption)
+                            .font(AppFonts.caption.weight(.semibold))
                             .foregroundColor(AppColors.textTertiary)
                     }
                 }
                 .padding(.horizontal, AppSpacing.md)
-                .padding(.vertical, AppSpacing.sm)
+                .padding(.vertical, AppSpacing.md)
                 .contentShape(Rectangle())
 
                 if showsDivider {
                     Divider()
-                        .padding(.leading, AppSpacing.md + AppSpacing.colorIndicatorMedium + AppSpacing.sm)
+                        .padding(.leading, AppSpacing.md + AppSpacing.colorIndicatorMedium + AppSpacing.md)
                 }
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(AppPressableStyle())
         .disabled(isLoading)
-    }
-
-    private var iconBadge: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: AppSpacing.cornerRadiusSM, style: .continuous)
-                .fill(AppColors.iconBadgeBackground)
-                .frame(width: AppSpacing.colorIndicatorMedium, height: AppSpacing.colorIndicatorMedium)
-
-            Image(systemName: icon)
-                .font(AppFonts.iconSmall)
-                .foregroundColor(AppColors.primary)
-        }
     }
 }
 
@@ -68,8 +66,7 @@ struct SettingsActionRow: View {
             action: {}
         )
     }
-    .background(AppColors.cardBackground)
-    .clipShape(RoundedRectangle(cornerRadius: AppSpacing.cornerRadiusXL, style: .continuous))
+    .appCardStyle()
     .padding()
     .background(AppColors.background)
 }

@@ -11,6 +11,13 @@ import Foundation
 /// Designed for easy localization in the future.
 enum AppStrings {
     
+    // MARK: - Splash
+    
+    enum Splash {
+        static let appName = "PureRead"
+        static let tagline = "Your personal PDF library"
+    }
+    
     // MARK: - Navigation
     
     enum Navigation {
@@ -28,6 +35,13 @@ enum AppStrings {
         static let searchPrompt = "Search by title or author"
         static let selectAll = "Select All"
         static let deselectAll = "Deselect All"
+        static let layoutList = "List view"
+        static let layoutGrid = "Grid view"
+        static let clearSearch = "Clear search"
+        
+        static func documentCount(_ count: Int) -> String {
+            count == 1 ? "1 document" : "\(count) documents"
+        }
     }
     
     // MARK: - Empty State
@@ -106,6 +120,7 @@ enum AppStrings {
     
     enum Annotation {
         static let setWidth = "Set Width"
+        static let savingPDF = "Saving PDF…"
     }
     
     // MARK: - AI
@@ -150,6 +165,7 @@ enum AppStrings {
         static let cancel = "Cancel"
         static let noResults = "No results found."
         static let suggestedPromptsTitle = "Suggested questions"
+        static let messagePlaceholder = "Message"
         
         static let suggestedPrompts = [
             "What is this document about?",
@@ -172,10 +188,79 @@ enum AppStrings {
         static let pickerCancelled = "Picker was cancelled."
     }
 
+    // MARK: - Import
+    
+    enum Import {
+        static let title = "PDF Import"
+        static let importing = "Importing PDFs..."
+        static let complete = "Import Complete"
+        static let cancelled = "Import Cancelled"
+        static let alreadyInLibrary = "Already in Library"
+        static let waiting = "Waiting..."
+        static let success = "Success"
+        
+        static func progressCompleted(_ success: Int, _ total: Int) -> String {
+            "\(success) of \(total) completed"
+        }
+        
+        static func completeSummary(_ success: Int, _ total: Int) -> String {
+            "Successfully imported \(success) out of \(total) files"
+        }
+        
+        static func cancelledSummary(_ success: Int) -> String {
+            "Import stopped after \(success) files"
+        }
+    }
+    
+    // MARK: - Viewer
+    
+    enum Viewer {
+        static let goToPage = "Go to Page"
+        static let pageNumberPlaceholder = "Page number"
+        static let go = "Go"
+        static let setBrightness = "Set Brightness"
+        static let lineWidth = "Line Width"
+        static let share = "Share"
+        static let success = "Success"
+        static let openLocation = "Open Location"
+        
+        static func totalPages(_ count: Int) -> String {
+            "Total pages: \(count)"
+        }
+        
+        static func invalidPageNumber() -> String {
+            "Please enter a valid number"
+        }
+        
+        static func pageRange(_ total: Int) -> String {
+            "Page range: 1 to \(total)"
+        }
+        
+        static func saveSuccessMessage(_ fileName: String, _ location: String) -> String {
+            "\"\(fileName)\" is saved successfully at \(location)."
+        }
+    }
+    
+    // MARK: - Premium
+    
+    enum Premium {
+        static let featureTitle = "Premium Feature"
+        static let upgrade = "Upgrade"
+    }
+    
+    // MARK: - Common
+    
+    enum Common {
+        static let loading = "Loading…"
+        static let retry = "Try Again"
+    }
+
     // MARK: - Settings
 
     enum Settings {
         static let title = "Settings"
+        static let appName = "PDF Viewer"
+        static let heroSubtitle = "Your personal PDF library"
         static let appearance = "Appearance"
         static let theme = "Theme"
         static let themeSystem = "System"
@@ -201,6 +286,16 @@ enum AppStrings {
         static let expiresOn = "Expires on"
         static let lifetimeAccess = "Lifetime access"
         static let freePlan = "Free"
+        static let themeSectionHint = "Choose how the app looks on this device"
+        static let backupSubtitle = "Back up PDFs and annotations to iCloud"
+        static let accountSubtitle = "Purchases and billing"
+        
+        static let premiumFeatures = [
+            "Unlimited PDFs & folders",
+            "iCloud backup with annotations",
+            "Export, favorites & go to page",
+            "Full annotation history"
+        ]
     }
 
     // MARK: - iCloud Sync
@@ -233,5 +328,7 @@ enum AppStrings {
         static func importedTitle(_ title: String) -> String {
             "Imported '\(title)'"
         }
+        
+        static let includesAnnotations = "Includes annotations"
     }
 }

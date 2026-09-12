@@ -24,23 +24,23 @@ struct PDFAnnotationView: View {
 
             if viewModel.isExportingPDF {
                 ZStack {
-                    Color.black.opacity(0.3)
+                    AppColors.scrim
                         .ignoresSafeArea()
 
                     VStack(spacing: AppSpacing.md) {
                         ProgressView()
                             .scaleEffect(1.5)
-                            .tint(.white)
+                            .tint(AppColors.primary)
 
-                        Text("Saving PDF...")
+                        Text(AppStrings.Annotation.savingPDF)
                             .font(AppFonts.headline)
-                            .foregroundColor(.white)
+                            .foregroundColor(AppColors.textPrimary)
                     }
                     .padding(AppSpacing.xl)
-                    .background(AppColors.surface)
-                    .cornerRadius(AppSpacing.cornerRadiusLG)
+                    .appElevatedCardStyle(cornerRadius: AppSpacing.cornerRadiusLG)
                 }
                 .zIndex(300)
+                .transition(AppAnimations.fadeScale)
             }
         }
         .sheet(isPresented: $viewModel.showPalette) {
@@ -49,7 +49,7 @@ struct PDFAnnotationView: View {
         .overlay {
             if viewModel.showSaveSuccess {
                 ZStack {
-                    Color.black.opacity(0.4)
+                    AppColors.scrim
                         .ignoresSafeArea()
                         .onTapGesture {
                             viewModel.showSaveSuccess = false
@@ -72,12 +72,11 @@ struct PDFAnnotationView: View {
                             viewModel.showShareSheet = false
                         }
                     )
-                    .transition(.scale.combined(with: .opacity))
                 }
                 .zIndex(200)
             }
         }
-        .animation(.spring(), value: viewModel.showSaveSuccess)
+        .animation(AppAnimations.modalSpring, value: viewModel.showSaveSuccess)
         .sheet(isPresented: $viewModel.showShareSheet) {
             if let url = viewModel.shareURL {
                 ActivityView(activityItems: [url])
