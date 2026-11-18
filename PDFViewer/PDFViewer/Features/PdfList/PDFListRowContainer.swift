@@ -10,6 +10,7 @@ import SwiftUI
 struct PDFListRowContainer: View {
     let pdf: PDFModelData
     @ObservedObject var viewModel: PDFListViewModel
+    var activePDFKey: String? = nil
     var onSelect: (PDFModelData) -> Void
     var onMove: (PDFModelData) -> Void
     var onDelete: (PDFModelData) -> Void
@@ -19,6 +20,25 @@ struct PDFListRowContainer: View {
 
     private var isSelected: Bool {
         viewModel.selectedPDFKeys.contains(pdf.key)
+    }
+
+    private var isActive: Bool {
+        guard let activePDFKey, !viewModel.isMultiSelectMode else { return false }
+        return activePDFKey == pdf.key
+    }
+
+    private var rowBackgroundColor: Color {
+        if isSelected || isActive {
+            return AppColors.brandSurface
+        }
+        return AppColors.cardBackground
+    }
+
+    private var rowBorderColor: Color {
+        if isSelected || isActive {
+            return AppColors.primary.opacity(0.4)
+        }
+        return AppColors.separator.opacity(0.3)
     }
 
     var body: some View {
@@ -32,13 +52,13 @@ struct PDFListRowContainer: View {
         .padding(AppSpacing.sm)
         .background(
             RoundedRectangle(cornerRadius: AppSpacing.cornerRadiusLG, style: .continuous)
-                .fill(isSelected ? AppColors.brandSurface : AppColors.cardBackground)
+                .fill(rowBackgroundColor)
         )
         .overlay(
             RoundedRectangle(cornerRadius: AppSpacing.cornerRadiusLG, style: .continuous)
                 .stroke(
-                    isSelected ? AppColors.primary.opacity(0.4) : AppColors.separator.opacity(0.3),
-                    lineWidth: isSelected ? AppSpacing.borderNormal : AppSpacing.borderThin
+                    rowBorderColor,
+                    lineWidth: isSelected || isActive ? AppSpacing.borderNormal : AppSpacing.borderThin
                 )
         )
         .appShadowLight()

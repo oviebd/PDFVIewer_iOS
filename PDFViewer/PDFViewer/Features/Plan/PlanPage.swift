@@ -5,7 +5,7 @@ import RevenueCatUI
 struct PlanPage: View {
     @Environment(\.dismiss) var dismiss
     @ObservedObject private var subscriptionManager = SubscriptionManager.shared
-    
+
     var body: some View {
         ZStack(alignment: .topTrailing) {
             VStack(spacing: 0) {
@@ -17,7 +17,7 @@ struct PlanPage: View {
                         dismiss()
                     }
             }
-            
+
             SolidIconButton(
                 systemName: AppImages.close,
                 size: AppSpacing.iconButtonSize,
@@ -26,7 +26,7 @@ struct PlanPage: View {
                 foregroundColor: AppColors.textSecondary,
                 action: { dismiss() }
             )
-            .padding(.top, AppSpacing.lg + 25)
+            .padding(.top, AppSpacing.lg)
             .padding(.trailing, AppSpacing.md)
         }
         .appScreenBackground()

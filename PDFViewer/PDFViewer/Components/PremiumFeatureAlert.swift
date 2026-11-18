@@ -55,7 +55,7 @@ struct PremiumFeatureAlert: View {
                     }
                 }
             }
-            .frame(maxWidth: 320)
+            .adaptiveModalWidth()
             .padding(.horizontal, AppSpacing.xxxl)
         }
     }

@@ -42,6 +42,9 @@ enum AppStrings {
         static func documentCount(_ count: Int) -> String {
             count == 1 ? "1 document" : "\(count) documents"
         }
+
+        static let selectDocumentTitle = "Select a Document"
+        static let selectDocumentSubtitle = "Choose a PDF from your library to start reading."
     }
     
     // MARK: - Empty State

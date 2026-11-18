@@ -11,12 +11,13 @@ struct SettingsView: View {
                     isPremium: viewModel.isPremium,
                     planName: viewModel.currentPlanName
                 )
-                
+
                 membershipSection
                 appearanceSection
                 backupSection
                 accountSection
             }
+            .readableContentWidth()
             .padding(.horizontal, AppSpacing.md)
             .padding(.top, AppSpacing.sm)
             .padding(.bottom, AppSpacing.xxxl)

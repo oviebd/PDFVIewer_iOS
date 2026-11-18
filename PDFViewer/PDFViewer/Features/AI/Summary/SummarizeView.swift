@@ -60,7 +60,9 @@ struct SummarizeView: View {
                         .font(AppFonts.caption)
                         .foregroundColor(AppColors.textTertiary)
                 }
+                .readableContentWidth()
                 .padding(AppSpacing.lg)
+                .frame(maxWidth: .infinity)
             }
             .appScreenBackground()
             .navigationTitle(AppStrings.AI.summarize)

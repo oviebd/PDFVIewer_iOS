@@ -169,7 +169,6 @@ struct PDFAnnotationView: View {
                 viewModel.updateAnnotationData(viewModel.annotationSettingData, manager: drawingToolManager)
             }
         )
-        .presentationDetents([.height(250)])
-        .presentationDragIndicator(.visible)
+        .adaptiveSheetDetents(compactHeight: 250)
     }
 }

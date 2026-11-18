@@ -59,6 +59,8 @@ struct ChatView: View {
 
                 inputBar
             }
+            .readableContentWidth()
+            .frame(maxWidth: .infinity)
             .appScreenBackground()
             .navigationTitle(AppStrings.AI.askPDF)
             .navigationBarTitleDisplayMode(.inline)

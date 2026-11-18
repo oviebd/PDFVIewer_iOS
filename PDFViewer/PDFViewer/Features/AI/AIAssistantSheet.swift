@@ -24,10 +24,15 @@ enum AIFeatureRoute: Identifiable {
 struct AIAssistantSheet: View {
     let onSelect: (AIFeatureRoute) -> Void
 
-    private let columns = [
-        GridItem(.flexible(), spacing: AppSpacing.sm),
-        GridItem(.flexible(), spacing: AppSpacing.sm)
-    ]
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @State private var contentWidth: CGFloat = 0
+
+    private var gridColumns: [GridItem] {
+        DeviceLayout.adaptiveGridColumns(
+            availableWidth: contentWidth,
+            minimumColumns: DeviceLayout.minimumGridColumns(for: horizontalSizeClass)
+        )
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: AppSpacing.lg) {
@@ -39,7 +44,7 @@ struct AIAssistantSheet: View {
                     .subheadlineStyle()
             }
 
-            LazyVGrid(columns: columns, spacing: AppSpacing.sm) {
+            LazyVGrid(columns: gridColumns, spacing: AppSpacing.sm) {
                 aiTile(title: AppStrings.AI.explain, icon: "text.quote", route: .explain)
                 aiTile(title: AppStrings.AI.askPDF, icon: "bubble.left.and.bubble.right", route: .chat)
                 aiTile(title: AppStrings.AI.smartSearch, icon: AppImages.search, route: .search)
@@ -49,10 +54,11 @@ struct AIAssistantSheet: View {
             Text(AppStrings.AI.disclaimer)
                 .captionStyle()
         }
+        .trackContentWidth($contentWidth)
         .padding(AppSpacing.lg)
+        .frame(minWidth: DeviceLayout.isRegularWidth(horizontalSizeClass) ? AppSpacing.modalMaxWidth : nil)
         .appScreenBackground()
-        .presentationDetents([.medium])
-        .presentationDragIndicator(.visible)
+        .adaptiveAssistantDetents()
     }
 
     private func aiTile(title: String, icon: String, route: AIFeatureRoute) -> some View {
@@ -75,6 +81,28 @@ struct AIAssistantSheet: View {
             .appCardStyle(cornerRadius: AppSpacing.cornerRadiusLG)
         }
         .buttonStyle(AppPressableStyle())
+    }
+}
+
+private struct AdaptiveAssistantDetentsModifier: ViewModifier {
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+
+    func body(content: Content) -> some View {
+        if DeviceLayout.isRegularWidth(horizontalSizeClass) {
+            content
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+        } else {
+            content
+                .presentationDetents([.medium])
+                .presentationDragIndicator(.visible)
+        }
+    }
+}
+
+private extension View {
+    func adaptiveAssistantDetents() -> some View {
+        modifier(AdaptiveAssistantDetentsModifier())
     }
 }
 

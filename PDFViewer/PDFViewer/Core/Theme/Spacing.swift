@@ -131,6 +131,23 @@ enum AppSpacing {
     
     /// Circle stroke width
     static let circleStroke: CGFloat = 2
+
+    // MARK: - Adaptive Layout (iPad)
+
+    /// Max readable width for settings and forms on iPad
+    static let contentMaxWidth: CGFloat = 680
+
+    /// Max width for modal cards and alerts on iPad
+    static let modalMaxWidth: CGFloat = 420
+
+    /// Minimum grid item width for library and AI grids
+    static let gridItemMinWidth: CGFloat = 160
+
+    /// Minimum sidebar width in split view
+    static let splitViewMinSidebarWidth: CGFloat = 320
+
+    /// Bottom clearance when multi-select bar is visible
+    static let multiSelectBarClearance: CGFloat = 100
 }
 
 // MARK: - Padding Convenience Extensions

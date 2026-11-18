@@ -22,6 +22,8 @@ struct CloudBrowseView: View {
     var body: some View {
         ZStack {
             content
+                .readableContentWidth()
+                .frame(maxWidth: .infinity)
         }
         .appScreenBackground()
         .appToast(message: viewModel.toastMessage)

@@ -81,6 +81,8 @@ struct DocumentSearchView: View {
                         .padding()
                 }
             }
+            .readableContentWidth()
+            .frame(maxWidth: .infinity)
             .appScreenBackground()
             .navigationTitle(AppStrings.AI.smartSearch)
             .navigationBarTitleDisplayMode(.inline)

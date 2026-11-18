@@ -44,6 +44,7 @@ struct AppModalCard<Content: View>: View {
                     .stroke(AppColors.separator.opacity(0.3), lineWidth: AppSpacing.borderThin)
             )
             .appShadowHeavy()
+            .adaptiveModalWidth()
     }
 }
 

@@ -15,12 +15,14 @@ struct PDFViewerView: View {
     @StateObject private var viewModel: PDFViewerViewModel
     @StateObject private var subscriptionVM = SubscriptionPlanViewModel()
     @State private var windowTopInset: CGFloat = WindowTopSafeAreaReader.currentTopInset
+    let showsBackButton: Bool
 
-    init(pdfFile: PDFModelData) {
+    init(pdfFile: PDFModelData, showsBackButton: Bool = true) {
         let store = try? PDFLocalDataStore()
         let repo = PDFLocalRepositoryImpl(store: store!)
 
         _viewModel = StateObject(wrappedValue: PDFViewerViewModel(pdfFile: pdfFile, repository: repo))
+        self.showsBackButton = showsBackButton
     }
 
     var body: some View {
@@ -80,15 +82,16 @@ struct PDFViewerView: View {
         }
         .hiddenNavigationChrome()
 
-        .sheet(isPresented: $viewModel.showBrightnessControls) {
+        .adaptiveSheet(isPresented: $viewModel.showBrightnessControls) {
             brightnessSettingsSheet
         }
-        .sheet(isPresented: $viewModel.showAIAssistant) {
+        .adaptiveSheet(isPresented: $viewModel.showAIAssistant) {
             AIAssistantSheet { route in
+                viewModel.showAIAssistant = false
                 viewModel.openAIRoute(route)
             }
         }
-        .sheet(isPresented: $viewModel.showExplainSheet) {
+        .adaptiveSheet(isPresented: $viewModel.showExplainSheet) {
             ExplainView(
                 selectedText: viewModel.explainSelectionText,
                 pageNumber: viewModel.explainPageNumber,
@@ -102,9 +105,11 @@ struct PDFViewerView: View {
                     viewModel.navigateToPage(page)
                 }
             )
+            .adaptiveFeatureSheetDetents()
         }
-        .sheet(item: $viewModel.activeAIRoute) { route in
+        .adaptiveSheet(item: $viewModel.activeAIRoute) { route in
             aiFeatureSheet(for: route)
+                .adaptiveFeatureSheetDetents()
         }
         .premiumFeatureAlert(
             isPresented: $subscriptionVM.isShowingPremiumAlert,
@@ -193,12 +198,17 @@ extension PDFViewerView {
 
     var topBarOverlay: some View {
         HStack {
-            SolidIconButton(
-                systemName: AppImages.back,
-                backgroundColor: AppColors.brandSurface,
-                foregroundColor: AppColors.primary,
-                action: { dismiss() }
-            )
+            if showsBackButton {
+                SolidIconButton(
+                    systemName: AppImages.back,
+                    backgroundColor: AppColors.brandSurface,
+                    foregroundColor: AppColors.primary,
+                    action: { dismiss() }
+                )
+            } else {
+                Color.clear
+                    .frame(width: AppSpacing.iconButtonSize, height: AppSpacing.iconButtonSize)
+            }
 
             Spacer()
 
@@ -361,7 +371,6 @@ extension PDFViewerView {
             newValue in
             viewModel.displayBrightness = newValue
         }
-        .presentationDetents([.height(250)])
-        .presentationDragIndicator(.visible)
+        .adaptiveSheetDetents(compactHeight: 250)
     }
 }
