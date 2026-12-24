@@ -10,34 +10,31 @@ import PDFKit
 import SwiftUI
 
 class AnnotationViewModel: ObservableObject {
+    /// What the next stroke looks like. `.none` while reading.
     @Published var annotationSettingData: PDFAnnotationSetting = .noneData()
-    @Published var lastDrawingColor: UIColor = .red
-    @Published var showPalette: Bool = false
     @Published var canUndo: Bool = false
     @Published var canRedo: Bool = false
-    
+
     @Published var isExportingPDF: Bool = false
-    @Published var showSaveSuccess: Bool = false
-    @Published var shareURL: URL? = nil
-    @Published var successFileName: String = ""
-    @Published var successFileLocation: String = ""
-    @Published var showShareSheet: Bool = false
-    
+    /// The exported copy, ready to share.
+    @Published var shareURL: URL?
+    @Published var exportFailed = false
+
+    var tool: AnnotationTool { annotationSettingData.annotationTool }
+
     // MARK: - Subscription Check
     private let subscriptionManager = SubscriptionManager.shared
-    var onPremiumRestricted: ((String) -> Void)?
+    var onPremiumRestricted: (() -> Void)?
     
     private let actions: PDFKitViewActions
-    private let repository: PDFRepositoryProtocol
-    private var pdfData: PDFModelData
     private var currentPDF: URL?
-    private var cancellables = Set<AnyCancellable>()
-    
-    init(pdfData: PDFModelData, currentPDF: URL?, actions: PDFKitViewActions, repository: PDFRepositoryProtocol) {
-        self.pdfData = pdfData
+    /// Receives the serialized drawings. The document record has one owner, the viewer's view
+    /// model: two copies of it used to overwrite each other's markup and page.
+    var onSave: ((Data) -> Void)?
+
+    init(currentPDF: URL?, actions: PDFKitViewActions) {
         self.currentPDF = currentPDF
         self.actions = actions
-        self.repository = repository
         
         setupBindings()
     }
@@ -56,120 +53,58 @@ class AnnotationViewModel: ObservableObject {
         }
     }
     
-    func updatePdfData(_ data: PDFModelData) {
-        self.pdfData = data
-    }
-    
-    func updateCurrentPDF(_ url: URL?) {
-        self.currentPDF = url
+    func select(_ tool: AnnotationTool, in tools: DrawingToolManager) {
+        tools.use(tool)
+        annotationSettingData = tools.setting(for: tool)
     }
 
-    func selectTool(_ setting: PDFAnnotationSetting, manager: DrawingToolManager) {
-        withAnimation {
-            let newSetting = (annotationSettingData.annotationTool == setting.annotationTool) ? .noneData() : setting
-            annotationSettingData = newSetting
-            if newSetting.annotationTool != .none && newSetting.annotationTool != .eraser {
-                lastDrawingColor = newSetting.color
-            }
-            manager.selectePdfdSetting = newSetting
-            manager.updatePdfSettingData(newSetting: newSetting)
-        }
+    func set(color: MarkupColor, in tools: DrawingToolManager) {
+        // The eraser has no color: picking one means you want to draw again.
+        let target = tool.hasColor ? tool : tools.lastTool
+        tools.set(color: color, for: target)
+        select(target, in: tools)
     }
 
-    func updateAnnotationData(_ setting: PDFAnnotationSetting, manager: DrawingToolManager) {
-        withAnimation {
-            annotationSettingData = setting
-            if setting.annotationTool != .none && setting.annotationTool != .eraser {
-                lastDrawingColor = setting.color
-            }
-            manager.selectePdfdSetting = setting
-            manager.updatePdfSettingData(newSetting: setting)
-        }
+    func set(width: CGFloat, in tools: DrawingToolManager) {
+        guard tool.hasColor else { return }
+        tools.set(width: width, for: tool)
+        annotationSettingData = tools.setting(for: tool)
+    }
+
+    /// Puts the tools away and saves.
+    func finish() {
+        annotationSettingData = .noneData()
+        actions.savePendingChanges()
     }
 
     func undo() {
-        if subscriptionManager.isAnnotationHistoryAllowed {
-            actions.undo()
-        } else {
-            onPremiumRestricted?("Undo/Redo for annotations is a Premium feature. Upgrade to enable it.")
-        }
+        actions.undo()
     }
 
     func redo() {
-        if subscriptionManager.isAnnotationHistoryAllowed {
-            actions.redo()
-        } else {
-            onPremiumRestricted?("Undo/Redo for annotations is a Premium feature. Upgrade to enable it.")
-        }
+        actions.redo()
     }
 
     func autoSaveAnnotations() {
-        guard let url = currentPDF else { return }
-        let manager = PDFAnnotationManager()
-        if let data = manager.getSerializedAnnotations(for: url) {
-            pdfData.annotationdata = data
-            saveToDB()
-            debugPrint("✅ Annotations auto-saved to DB")
-        }
+        guard let url = currentPDF, let data = PDFAnnotationManager().getSerializedAnnotations(for: url) else { return }
+        onSave?(data)
     }
 
     func exportPdf() {
         guard subscriptionManager.isExportAllowed else {
-            onPremiumRestricted?("Export is a Premium feature. Upgrade to enable PDF exporting.")
+            onPremiumRestricted?()
             return
         }
         
-        guard let url = currentPDF else { return }
-        let manager = PDFAnnotationManager()
+        guard currentPDF != nil else { return }
         isExportingPDF = true
-        
-        // 1. Save to DB first
-        if let data = manager.getSerializedAnnotations(for: url) {
-            pdfData.annotationdata = data
-            saveToDB()
-            debugPrint("✅ Annotations saved to DB")
-        }
-        
-        // 2. Save annotated file copy
+        actions.savePendingChanges()
         actions.exportAnnotatedPdf { [weak self] savedURL in
             DispatchQueue.main.async {
                 self?.isExportingPDF = false
-                if let savedURL = savedURL {
-                    debugPrint("✅ PDF with annotations saved to: \(savedURL.path)")
-                    self?.shareURL = savedURL
-                    self?.successFileName = savedURL.lastPathComponent
-                    self?.successFileLocation = savedURL.deletingLastPathComponent().path
-                    self?.showSaveSuccess = true
-                } else {
-                    debugPrint("❌ Failed to save annotated PDF")
-                }
+                self?.shareURL = savedURL
+                self?.exportFailed = savedURL == nil
             }
         }
-    }
-
-    func openSavedLocation() {
-        guard let url = shareURL else { return }
-        let folderURL = url.deletingLastPathComponent()
-        
-        let isScoped = folderURL.startAccessingSecurityScopedResource()
-        
-        UIApplication.shared.open(folderURL, options: [:]) { success in
-            if isScoped {
-                folderURL.stopAccessingSecurityScopedResource()
-            }
-            
-            if !success {
-                if let filesAppURL = URL(string: "shareddocuments://") {
-                    UIApplication.shared.open(filesAppURL, options: [:], completionHandler: nil)
-                }
-            }
-        }
-    }
-
-    private func saveToDB() {
-        repository.update(updatedPdfData: pdfData)
-            .receive(on: DispatchQueue.main)
-            .sink(receiveCompletion: { _ in }, receiveValue: { _ in })
-            .store(in: &cancellables)
     }
 }

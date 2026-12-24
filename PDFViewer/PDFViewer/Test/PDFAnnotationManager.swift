@@ -84,20 +84,19 @@ class PDFAnnotationManager {
         return try? PKDrawing(data: pageData)
     }
 
-    /// Helper to update a single page in cache (used during live editing)
-    func updateCache(for pageIndex: Int, canvasView: PKCanvasView, pdfURL: URL) {
-        let key = getCacheKey(for: pdfURL)
-        if PDFAnnotationManager.annotationsCache[key] == nil {
-            PDFAnnotationManager.annotationsCache[key] = [:]
-        }
-        if let data = try? canvasView.drawing.dataRepresentation() {
-            PDFAnnotationManager.annotationsCache[key]?[pageIndex] = data
-        }
+    /// Remembers one page's drawing until the next save.
+    func store(_ drawing: PKDrawing, for pageIndex: Int, pdfURL: URL) {
+        PDFAnnotationManager.annotationsCache[getCacheKey(for: pdfURL), default: [:]][pageIndex] = drawing.dataRepresentation()
+    }
+
+    /// The drawings of all pages, to hand to `exportFlattenedPDF` on another thread.
+    func drawings(for pdfURL: URL) -> [Int: Data] {
+        PDFAnnotationManager.annotationsCache[getCacheKey(for: pdfURL)] ?? [:]
     }
 
     func exportFlattenedPDF(
         pdfDocument: PDFDocument,
-        canvasViews: [Int: PKCanvasView],
+        drawings: [Int: Data],
         originalURL: URL
     ) -> URL? {
         // Get Documents directory
@@ -143,7 +142,9 @@ class PDFAnnotationManager {
                 for pageIndex in 0 ..< pdfDocument.pageCount {
                     guard let page = pdfDocument.page(at: pageIndex) else { continue }
 
-                    let pageBounds = page.bounds(for: .mediaBox)
+                    let media = page.bounds(for: .mediaBox).size
+                    let pageBounds = CGRect(origin: .zero, size: page.rotation % 180 == 0 ? media
+                                                : CGSize(width: media.height, height: media.width))
                     context.beginPage(withBounds: pageBounds, pageInfo: [:])
 
                     guard let ctx = UIGraphicsGetCurrentContext() else { continue }
@@ -155,17 +156,12 @@ class PDFAnnotationManager {
                     page.draw(with: .mediaBox, to: ctx)
                     ctx.restoreGState()
 
-                    // Draw PencilKit annotations on top
-                    if let canvasView = canvasViews[pageIndex] {
-                        let drawing = canvasView.drawing
-                        if !drawing.bounds.isEmpty {
-                            let image = drawing.image(from: pageBounds, scale: 1.0)
-                            image.draw(in: pageBounds)
-                        }
-                    } else if let cachedDrawing = getDrawing(for: pageIndex, pdfURL: originalURL) {
-                        if !cachedDrawing.bounds.isEmpty {
-                            let image = cachedDrawing.image(from: pageBounds, scale: 1.0)
-                            image.draw(in: pageBounds)
+                    // Draw PencilKit annotations on top. In dark mode PencilKit would turn black ink
+                    // white, which can't be seen on the exported page.
+                    if let drawing = drawings[pageIndex].flatMap({ try? PKDrawing(data: $0) }), !drawing.bounds.isEmpty {
+                        let canvas = CGRect(origin: .zero, size: media)
+                        UITraitCollection(userInterfaceStyle: .light).performAsCurrent {
+                            drawing.image(from: canvas, scale: 3).draw(in: pageBounds, blendMode: .multiply, alpha: 1)
                         }
                     }
                 }
@@ -175,18 +171,6 @@ class PDFAnnotationManager {
         } catch {
             debugPrint("❌ Error creating flattened PDF: \(error)")
             return nil
-        }
-    }
-}
-
-// MARK: - Extension to PDFAnnotation for Image Stamp
-
-extension PDFAnnotation {
-    func setImageAsStamp(_ image: UIImage) {
-        if let imageData = image.pngData() {
-            // This is a workaround - PDF annotations don't directly support images
-            // We'll use appearance stream
-            setValue(imageData, forAnnotationKey: .appearanceDictionary)
         }
     }
 }

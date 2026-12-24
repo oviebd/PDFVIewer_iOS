@@ -36,35 +36,42 @@ struct SearchUseCase {
         }
     }
 
-    private func exactSearch(query: String, documentURL: URL) async throws -> [AISearchResult] {
-        await Task.detached(priority: .userInitiated) {
-            guard let document = PDFDocument(url: documentURL) else { return [] }
+    /// More than anyone reads, and it keeps a search for "e" from filling the memory.
+    static let mostMatches = 500
 
+    private func exactSearch(query: String, documentURL: URL) async throws -> [AISearchResult] {
+        let work = Task.detached(priority: .userInitiated) { () -> [AISearchResult] in
+            guard let document = PDFDocument(url: documentURL) else { return [] }
             var results: [AISearchResult] = []
 
-            for pageIndex in 0..<document.pageCount {
-                guard let page = document.page(at: pageIndex),
-                      let pageText = page.string,
-                      let range = pageText.range(of: query, options: .caseInsensitive) else {
-                    continue
-                }
+            for pageIndex in 0 ..< document.pageCount {
+                try Task.checkCancellation()
+                guard let text = autoreleasepool(invoking: { document.page(at: pageIndex)?.string }) else { continue }
 
-                let snippetStart = pageText.index(range.lowerBound, offsetBy: -20, limitedBy: pageText.startIndex) ?? pageText.startIndex
-                let snippetEnd = pageText.index(range.upperBound, offsetBy: 20, limitedBy: pageText.endIndex) ?? pageText.endIndex
-                let snippet = String(pageText[snippetStart..<snippetEnd])
-
-                results.append(
-                    AISearchResult(
+                for (occurrence, range) in text.ranges(ofText: query).enumerated() {
+                    results.append(AISearchResult(
                         title: query,
-                        snippet: snippet,
+                        snippet: Self.snippet(around: range, in: text),
                         pageNumber: pageIndex + 1,
-                        highlightText: String(pageText[range])
-                    )
-                )
+                        highlightText: String(text[range]),
+                        occurrence: occurrence
+                    ))
+                    if results.count == Self.mostMatches { return results }
+                }
             }
-
             return results
-        }.value
+        }
+        return try await withTaskCancellationHandler { try await work.value } onCancel: { work.cancel() }
+    }
+
+    /// The match with some words on either side, on one line.
+    static func snippet(around range: Range<String.Index>, in text: String) -> String {
+        var start = text.index(range.lowerBound, offsetBy: -40, limitedBy: text.startIndex) ?? text.startIndex
+        var end = text.index(range.upperBound, offsetBy: 60, limitedBy: text.endIndex) ?? text.endIndex
+        // Whole words only.
+        if start != text.startIndex, let space = text[start ..< range.lowerBound].firstIndex(where: \.isWhitespace) { start = space }
+        if end != text.endIndex, let space = text[range.upperBound ..< end].lastIndex(where: \.isWhitespace) { end = space }
+        return text[start ..< end].split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }
 
     private func smartSearch(query: String, documentID: String) async throws -> [AISearchResult] {

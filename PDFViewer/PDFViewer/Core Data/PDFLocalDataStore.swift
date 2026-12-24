@@ -58,23 +58,26 @@ class PDFLocalDataStore {
             var knownKeys = Set(try context.fetch(fetchRequest).compactMap(\.key))
 
             let newPDFs = pdfDatas.filter { knownKeys.insert($0.key).inserted }
-            newPDFs.forEach { model in
-                let entity = PDFEntity(context: context)
-                entity.key = model.key
-                entity.bookmarkData = model.bookmarkData
-                entity.isFavourite = model.isFavourite
-                entity.annotationData = model.annotationdata
-                entity.lastOpenedPage = Int16(clamping: model.lastOpenedPage)
-                entity.lastOpenTime = model.lastOpenTime
+            do {
+                for model in newPDFs {
+                    let entity = PDFEntity(context: context)
+                    entity.convertFromCoreDataModel(coreData: model)
+                    // One save each: Core Data numbers the rows of a joint save in any order,
+                    // and "Date added" sorts by those numbers.
+                    try context.saveOrRollback()
+                }
+                return true
+            } catch {
+                return false
             }
-            return (try? context.saveOrRollback()) != nil
         }
     }
 
     func retrieve() -> AnyPublisher<[PDFCoreDataModel], Error> {
         perform { context in
             let request: NSFetchRequest<PDFEntity> = PDFEntity.fetchRequest()
-            let results = try context.fetch(request)
+            // Row numbers only grow, so this is the order documents were added in.
+            let results = try context.fetch(request).sorted { $0.rowNumber < $1.rowNumber }
             return results.map { entityData in
                 entityData.toCoreDataModel()
             }
@@ -265,6 +268,11 @@ extension PDFEntity {
         return instance ?? PDFEntity(context: context)
     }
     
+    /// The "12" in ".../PDFEntity/p12"
+    fileprivate var rowNumber: Int {
+        Int(objectID.uriRepresentation().lastPathComponent.dropFirst()) ?? .max
+    }
+
     func toCoreDataModel() -> PDFCoreDataModel {
         return PDFCoreDataModel(key: key ?? "",
                                 bookmarkData: bookmarkData,

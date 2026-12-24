@@ -54,6 +54,11 @@ enum AIAvailabilityStatus: Equatable {
         if case .available = self { return true }
         return false
     }
+
+    /// False when this device can never answer. Then Ask is left out, and Settings says why.
+    var canOfferAsk: Bool {
+        self != .unsupported && self != .unavailable(.deviceNotEligible)
+    }
 }
 
 #if canImport(FoundationModels)

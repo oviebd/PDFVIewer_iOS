@@ -22,28 +22,4 @@ extension View {
     func appShadowHeavy() -> some View {
         shadow(color: AppColors.shadowHeavy, radius: AppSpacing.shadowRadiusHeavy, x: 0, y: 8)
     }
-    
-    /// Standard card surface: background, continuous corners, light border, shadow
-    func appCardStyle(cornerRadius: CGFloat = AppSpacing.cornerRadiusXL) -> some View {
-        self
-            .background(AppColors.cardBackground)
-            .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .stroke(AppColors.separator.opacity(0.35), lineWidth: AppSpacing.borderThin)
-            )
-            .appShadowLight()
-    }
-    
-    /// Elevated card with stronger shadow
-    func appElevatedCardStyle(cornerRadius: CGFloat = AppSpacing.cornerRadiusXL) -> some View {
-        self
-            .background(AppColors.elevatedSurface)
-            .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .stroke(AppColors.separator.opacity(0.25), lineWidth: AppSpacing.borderThin)
-            )
-            .appShadowMedium()
-    }
 }

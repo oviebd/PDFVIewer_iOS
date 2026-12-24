@@ -21,30 +21,6 @@ enum ThemePreference: String, CaseIterable, Identifiable {
         case .dark: return AppStrings.Settings.themeDark
         }
     }
-
-    var subtitle: String {
-        switch self {
-        case .system: return AppStrings.Settings.themeSystemSubtitle
-        case .light: return AppStrings.Settings.themeLightSubtitle
-        case .dark: return AppStrings.Settings.themeDarkSubtitle
-        }
-    }
-
-    var iconName: String {
-        switch self {
-        case .system: return AppImages.themeSystem
-        case .light: return AppImages.themeLight
-        case .dark: return AppImages.themeDark
-        }
-    }
-
-    var previewColorScheme: ColorScheme? {
-        switch self {
-        case .system: return nil
-        case .light: return .light
-        case .dark: return .dark
-        }
-    }
 }
 
 /// Main theme manager that provides access to all design tokens.
@@ -58,6 +34,9 @@ final class AppTheme: ObservableObject {
     }
 
     @Published private(set) var colorScheme: ColorScheme = .light
+
+    /// True while a document is open on dark pages. The controls around it turn dark too.
+    @Published var isReadingAtNight = false
 
     static let shared = AppTheme()
 

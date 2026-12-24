@@ -85,7 +85,7 @@ final class CloudSyncCoordinator {
                 defer { url.stopAccessingSecurityScopedResource() }
 
                 let pdfData = try Data(contentsOf: url)
-                let thumbnailData = model.thumbImage?.jpegData(compressionQuality: 0.7)
+                let thumbnailData = ThumbnailStore.shared.coverData(for: model.coverSource)
                 let hasAnnotations = (annotationData?.isEmpty == false)
 
                 let manifest = CloudDocumentManifest(

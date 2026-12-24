@@ -14,7 +14,10 @@ final class CloudSyncViewModel: ObservableObject {
 
     @Published private(set) var remoteItems: [RemotePDFItem] = []
     @Published private(set) var isLoading = false
-    @Published var errorMessage: String?
+    /// Why the list of backups could not be loaded.
+    @Published private(set) var errorMessage: String?
+    /// Why the last backup or import failed.
+    @Published var failedAction: String?
     @Published private(set) var isAvailable: Bool
     @Published private(set) var isPremium: Bool
 
@@ -101,7 +104,7 @@ final class CloudSyncViewModel: ObservableObject {
             .sink(receiveCompletion: { [weak self] completion in
                 self?.inFlight.remove(item.cloudFileName)
                 if case let .failure(error) = completion {
-                    self?.errorMessage = error.localizedDescription
+                    self?.failedAction = error.localizedDescription
                 }
             }, receiveValue: { [weak self] _ in
                 self?.localCloudKeys.insert(item.cloudFileName)
@@ -125,7 +128,7 @@ final class CloudSyncViewModel: ObservableObject {
                 .sink(receiveCompletion: { [weak self] completion in
                     self?.inFlight.remove(model.key)
                     if case let .failure(error) = completion {
-                        self?.errorMessage = error.localizedDescription
+                        self?.failedAction = error.localizedDescription
                     } else {
                         self?.showToast(AppStrings.Cloud.uploaded(model.title ?? "PDF"))
                     }

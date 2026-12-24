@@ -5,375 +5,267 @@
 //  Created by Habibur Rahman on 25/3/25.
 //
 
-import Combine
-import PDFKit
 import SwiftUI
 
 struct PDFViewerView: View {
-    @Environment(\.dismiss) var dismiss
-    @EnvironmentObject var drawingToolManager: DrawingToolManager
     @StateObject private var viewModel: PDFViewerViewModel
     @StateObject private var subscriptionVM = SubscriptionPlanViewModel()
-    @State private var windowTopInset: CGFloat = WindowTopSafeAreaReader.currentTopInset
-    let showsBackButton: Bool
+    let onClose: () -> Void
 
-    init(pdfFile: PDFModelData, showsBackButton: Bool = true) {
-        let repo = PDFLocalRepositoryImpl(store: .shared)
-
-        _viewModel = StateObject(wrappedValue: PDFViewerViewModel(pdfFile: pdfFile, repository: repo))
-        self.showsBackButton = showsBackButton
+    init(pdfFile: PDFModelData, onClose: @escaping () -> Void = {}) {
+        _viewModel = StateObject(wrappedValue: PDFViewerViewModel(pdfFile: pdfFile, repository: PDFLocalRepositoryImpl(store: .shared)))
+        self.onClose = onClose
     }
 
     var body: some View {
-        ZStack {
-            AppColors.surfaceSecondary.ignoresSafeArea()
+        ReaderScreen(viewModel: viewModel, onClose: onClose)
+            .onAppear {
+                viewModel.updateLastOpenedtime()
+                viewModel.startTrackingProgress()
+                viewModel.goToPage()
+                viewModel.startDocumentIndexing()
+                viewModel.annotationViewModel.onPremiumRestricted = { subscriptionVM.explain(.export) }
+            }
+            .task { await viewModel.loadOutline() }
+            .onDisappear { viewModel.unloadPdfData() }
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)) { _ in
+                viewModel.saveAnnotations()
+            }
+            .alert(subscriptionVM.premiumAlertTitle, isPresented: $subscriptionVM.isShowingPremiumAlert) {
+                Button(AppStrings.Premium.see) { subscriptionVM.isShowingPaywall = true }
+                Button(AppStrings.Premium.notNow, role: .cancel) {}
+            } message: {
+                Text(subscriptionVM.premiumAlertMessage)
+            }
+            .sheet(isPresented: $subscriptionVM.isShowingPaywall) { PaywallPage() }
+    }
+}
 
-            VStack(spacing: 0) {
-                pdfContent
+/// The page with its controls. iPhone and iPad share the page view, so it survives resizing.
+private struct ReaderScreen: View {
+    @EnvironmentObject private var theme: AppTheme
+    @EnvironmentObject private var tools: DrawingToolManager
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityVoiceOverEnabled) private var isVoiceOverOn
+    @Environment(\.preferredPencilDoubleTapAction) private var pencilDoubleTap
+
+    @ObservedObject var viewModel: PDFViewerViewModel
+    @ObservedObject private var markup: AnnotationViewModel
+    @StateObject private var search: SearchViewModel
+    @StateObject private var ask: AskViewModel
+    @State private var isSidebarOpen = false
+    @State private var width: CGFloat = 0
+    let onClose: () -> Void
+
+    init(viewModel: PDFViewerViewModel, onClose: @escaping () -> Void) {
+        self.viewModel = viewModel
+        self.onClose = onClose
+        markup = viewModel.annotationViewModel
+        let (id, url) = (viewModel.pdfData.key, viewModel.currentPDF)
+        _search = StateObject(wrappedValue: SearchViewModel(documentID: id, documentURL: url))
+        _ask = StateObject(wrappedValue: AskViewModel(documentID: id, documentURL: url))
+    }
+
+    /// The iPad toolbar needs room. Narrow windows get the iPhone controls.
+    private var isPad: Bool {
+        DeviceLayout.isPad(horizontalSizeClass, verticalSizeClass) && width >= 760
+    }
+
+    private var showsControls: Bool {
+        viewModel.showControls || isVoiceOverOn || markup.tool != .none
+    }
+
+    private var animation: Animation? { reduceMotion ? AppAnimations.easeFast : AppAnimations.smoothSpring }
+
+    var body: some View {
+        ZStack {
+            Color(viewModel.settings.readingMode.surroundings).ignoresSafeArea()
+
+            HStack(spacing: 0) {
+                if isPad, isSidebarOpen {
+                    ReaderSidebar(viewModel: viewModel)
+                        .padding(.top, PadReaderBar.height)
+                        .transition(.move(edge: .leading).combined(with: .opacity))
+                }
+
+                page
+
+                if isPad, viewModel.isAskDocked {
+                    AskView(ask: ask, viewModel: viewModel, onClose: { viewModel.isAskDocked = false })
+                        .background(AppColors.surface, in: RoundedRectangle(cornerRadius: AppSpacing.radiusFeature, style: .continuous))
+                        .frame(width: 320)
+                        .padding(.top, PadReaderBar.height)
+                        .padding([.trailing, .bottom], AppSpacing.md)
+                        .transition(.move(edge: .trailing).combined(with: .opacity))
+                }
             }
 
-            readingOverlay
+            if isPad {
+                PadReaderBar(viewModel: viewModel, markup: markup, tools: tools, search: search,
+                             isSidebarOpen: sidebarBinding, onAsk: toggleDockedAsk, onAskAbout: askAbout, onClose: onClose)
+                    .opacity(showsControls ? 1 : 0)
+                    .allowsHitTesting(showsControls)
+                    .accessibilityHidden(!showsControls)
+            } else {
+                PhoneReaderControls(viewModel: viewModel, markup: markup, tools: tools, isVisible: showsControls, onClose: onClose)
+                    .sheet(item: $viewModel.panel, content: phonePanel)
+            }
 
-            overlayControls
-
-            AppColors.scrim
-                .opacity(viewModel.getBrightnessOpacity())
-                .edgesIgnoringSafeArea(.all)
+            Color.black.opacity(viewModel.dimming)
+                .ignoresSafeArea()
                 .allowsHitTesting(false)
 
-            PDFAnnotationView(viewModel: viewModel.annotationViewModel, showControls: viewModel.showControls)
-                .zIndex(200)
-
-            if viewModel.showGoToPageDialog {
-                GoToPageDialog(
-                    isPresented: $viewModel.showGoToPageDialog,
-                    totalPages: viewModel.getTotalPages(),
-                    onGo: { page in
-                        viewModel.jumpToPage(page)
-                    }
-                )
-                .zIndex(300)
-            }
-
-            // pageProgressText
+            if markup.isExportingPDF { savingCopy }
         }
-        .animation(AppAnimations.easeNormal, value: viewModel.showControls)
-        .background {
-            WindowTopSafeAreaReader { top in
-                if windowTopInset != top {
-                    windowTopInset = top
-                }
-            }
-        }
-        .onAppear {
-            viewModel.updateLastOpenedtime()
-            viewModel.startTrackingProgress()
-            viewModel.goToPage()
-            viewModel.startDocumentIndexing()
-            
-            viewModel.annotationViewModel.onPremiumRestricted = { message in
-                subscriptionVM.showPremiumAlert(message: message)
-            }
-        }
-        .onDisappear {
-            viewModel.unloadPdfData()
-            drawingToolManager.selectePdfdSetting = .noneData()
-        }
-        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)) { _ in
-            viewModel.saveAnnotations()
-        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .animation(animation, value: showsControls)
+        .animation(animation, value: markup.tool != .none)
+        .animation(animation, value: isSidebarOpen)
+        .animation(animation, value: viewModel.isAskDocked)
+        .background { shortcuts }
+        .statusBarHidden(!showsControls)
+        .persistentSystemOverlays(showsControls ? .automatic : .hidden)
         .hiddenNavigationChrome()
+        .onAppear {
+            viewModel.actions.onExplainRequested = explain
+            theme.isReadingAtNight = viewModel.settings.readingMode == .night
+        }
+        .onChange(of: viewModel.settings.readingMode) { theme.isReadingAtNight = viewModel.settings.readingMode == .night }
+        .onDisappear {
+            markup.annotationSettingData = .noneData()
+            theme.isReadingAtNight = false
+            ask.cancel()
+        }
+        .onChange(of: isPad) { moveAskToNewLayout() }
+        .onPencilDoubleTap { _ in switchToEraser() }
+        .sheet(item: $markup.shareURL) { ActivityView(activityItems: [$0]) }
+        .alert(AppStrings.Markup.exportFailedTitle, isPresented: $markup.exportFailed) {
+            Button(AppStrings.Navigation.ok) {}
+        } message: {
+            Text(AppStrings.Markup.exportFailedMessage)
+        }
+    }
 
-        .adaptiveSheet(isPresented: $viewModel.showBrightnessControls) {
-            brightnessSettingsSheet
+    // MARK: - Page
+
+    @ViewBuilder
+    private var page: some View {
+        if let url = viewModel.currentPDF {
+            PDFKitView(pdfURL: url, settings: viewModel.settings, mode: $markup.annotationSettingData, actions: viewModel.actions,
+                       controlInsets: isPad ? UIEdgeInsets(top: PadReaderBar.height, left: 16, bottom: 56, right: 16)
+                                            : UIEdgeInsets(top: 60, left: 0, bottom: 104, right: 0))
+                // Vertical only: the panels on iPad sit next to the page, not on top of it.
+                .ignoresSafeArea(edges: .vertical)
+        } else {
+            AppEmptyState(icon: AppImages.document, title: AppStrings.Viewer.cannotOpen, subtitle: AppStrings.Confirmation.missingMessage)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .adaptiveSheet(isPresented: $viewModel.showAIAssistant) {
-            AIAssistantSheet { route in
-                viewModel.showAIAssistant = false
-                viewModel.openAIRoute(route)
-            }
+    }
+
+    private var savingCopy: some View {
+        HStack(spacing: AppSpacing.sm) {
+            ProgressView()
+            Text(AppStrings.Markup.saving).font(AppFonts.subheadline).foregroundColor(AppColors.ink)
         }
-        .adaptiveSheet(isPresented: $viewModel.showExplainSheet) {
-            ExplainView(
-                selectedText: viewModel.explainSelectionText,
-                pageNumber: viewModel.explainPageNumber,
-                documentURL: viewModel.currentPDF,
-                onAskAboutThis: {
-                    viewModel.showExplainSheet = false
-                    viewModel.openAIRoute(.chat)
-                },
-                onNavigateToPage: { page in
-                    viewModel.showExplainSheet = false
-                    viewModel.navigateToPage(page)
-                }
-            )
-            .adaptiveFeatureSheetDetents()
+        .padding(AppSpacing.lg)
+        .floatingChrome()
+    }
+
+    // MARK: - Panels
+
+    @ViewBuilder
+    private func phonePanel(_ panel: ReaderPanel) -> some View {
+        switch panel {
+        case .contents, .goToPage:
+            ContentsPanel(viewModel: viewModel, startsAtPageField: panel == .goToPage) { viewModel.panel = nil }
+                .presentationDetents([.fraction(0.85), .large])
+                .presentationDragIndicator(.visible)
+                .presentationBackground(AppColors.ground)
+        case .search:
+            ReaderSearchView(search: search, viewModel: viewModel, onAsk: askAbout) { viewModel.panel = nil }
+                .presentationBackground(AppColors.ground)
+        case .appearance:
+            AppearancePanel(viewModel: viewModel) { viewModel.panel = nil }
+                // A dark panel has to stand out from the dark page behind it.
+                .fittedSheet(background: viewModel.settings.readingMode == .night ? AppColors.surface : AppColors.ground)
+                .presentationBackgroundInteraction(.enabled) // no dimming, so the page shows its real brightness
+        case .ask:
+            AskView(ask: ask, viewModel: viewModel) { viewModel.panel = nil }
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+                .presentationBackgroundInteraction(.enabled(upThrough: .medium))
+                .presentationBackground(AppColors.ground)
         }
-        .adaptiveSheet(item: $viewModel.activeAIRoute) { route in
-            aiFeatureSheet(for: route)
-                .adaptiveFeatureSheetDetents()
+    }
+
+    /// Next to the page there is only room for both panels on a wide screen.
+    private var fitsBothPanels: Bool { width >= 1150 }
+
+    private var sidebarBinding: Binding<Bool> {
+        Binding(get: { isSidebarOpen }, set: { isOpen in
+            isSidebarOpen = isOpen
+            if isOpen, !fitsBothPanels { viewModel.isAskDocked = false }
+        })
+    }
+
+    private func toggleDockedAsk() { viewModel.isAskDocked ? (viewModel.isAskDocked = false) : openAsk() }
+
+    private func openAsk() {
+        if isPad {
+            viewModel.panel = nil
+            viewModel.isAskDocked = true
+            if !fitsBothPanels { isSidebarOpen = false }
+        } else {
+            viewModel.panel = .ask
         }
-        .premiumFeatureAlert(
-            isPresented: $subscriptionVM.isShowingPremiumAlert,
-            title: subscriptionVM.premiumAlertTitle,
-            message: subscriptionVM.premiumAlertMessage
-        ) {
-            subscriptionVM.isShowingPaywall = true
+    }
+
+    private func explain(_ text: String, page: Int) {
+        openAsk()
+        ask.explain(text, page: page)
+    }
+
+    private func askAbout(_ text: String) {
+        openAsk()
+        ask.input = text
+    }
+
+    private func moveAskToNewLayout() {
+        if isPad, viewModel.panel == .ask {
+            openAsk()
+        } else if !isPad, viewModel.isAskDocked {
+            viewModel.isAskDocked = false
+            viewModel.panel = .ask
         }
-        .fullScreenCover(isPresented: $subscriptionVM.isShowingPaywall) {
-            PlanPage()
+    }
+
+    // MARK: - Keyboard and Pencil
+
+    private func switchToEraser() {
+        guard markup.tool != .none, pencilDoubleTap != .ignore else { return }
+        markup.select(markup.tool == .eraser ? tools.lastTool : .eraser, in: tools)
+    }
+
+    /// Zooming has no buttons on screen: you pinch. These are for the keyboard and VoiceOver.
+    private var shortcuts: some View {
+        Group {
+            Button(AppStrings.Viewer.zoomIn, action: viewModel.zoomIn).keyboardShortcut("+")
+            Button(AppStrings.Viewer.zoomIn, action: viewModel.zoomIn).keyboardShortcut("=").accessibilityHidden(true)
+            Button(AppStrings.Viewer.zoomOut, action: viewModel.zoomOut).keyboardShortcut("-")
+            Button(AppStrings.Viewer.search) { viewModel.panel = .search }.keyboardShortcut("f").accessibilityHidden(true)
+            Button(AppStrings.Viewer.back, action: onClose).keyboardShortcut("w").accessibilityHidden(true)
+            Button(AppStrings.Viewer.previousPage) { viewModel.actions.turnPage(by: -1) }.keyboardShortcut(.leftArrow, modifiers: [])
+            Button(AppStrings.Viewer.nextPage) { viewModel.actions.turnPage(by: 1) }.keyboardShortcut(.rightArrow, modifiers: [])
         }
+        .opacity(0)
+        .allowsHitTesting(false)
     }
 }
 
 #Preview {
-    NavigationStack {
-        PDFViewerView(pdfFile: samplePDFModelData)
-            .environmentObject(DrawingToolManager.dummyData())
-    }
-}
-
-extension PDFViewerView {
-    var pdfContent: some View {
-        Group {
-            if let currentPDFURL = viewModel.currentPDF {
-                PDFKitView(
-                    pdfURL: currentPDFURL,
-                    settings: viewModel.settings,
-                    mode: $viewModel.annotationViewModel.annotationSettingData,
-                    actions: viewModel.actions
-                )
-                // Vertical only: on iPad the sidebar is a horizontal safe area and would cover the page.
-                .ignoresSafeArea(edges: .vertical)
-                .onTapGesture {
-                    if viewModel.annotationViewModel.annotationSettingData.annotationTool == .none {
-                        withAnimation {
-                            viewModel.showControls.toggle()
-                        }
-                    }
-                }
-            } else {
-                Text(AppStrings.PDFInfo.noData)
-            }
-        }
-    }
-
-    var readingOverlay: some View {
-        Group {
-            if let overlay = viewModel.readingMode.overlayColor {
-                overlay.edgesIgnoringSafeArea(.all).allowsHitTesting(false)
-            }
-        }
-    }
-
-    var overlayControls: some View {
-        VStack(spacing: 0) {
-            if viewModel.showControls {
-                topBarOverlay
-                    .transition(AppAnimations.slideFromLeading.combined(with: .opacity))
-
-                Spacer(minLength: 0)
-                    .allowsHitTesting(false)
-
-                HStack {
-                    Spacer(minLength: 0)
-                        .allowsHitTesting(false)
-                    floatingButtons
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .ignoresSafeArea(edges: .top)
-        .allowsHitTesting(viewModel.showControls)
-    }
-}
-
-extension PDFViewerView {
-    var floatingButtons: some View {
-        VStack(spacing: AppSpacing.md) {
-            ControlButton(systemName: AppImages.zoomOut, action: viewModel.zoomOut)
-            ControlButton(systemName: AppImages.zoomIn, action: viewModel.zoomIn)
-        }
-        .padding(.trailing, AppSpacing.md)
-        .padding(.bottom, AnnotationToolbarLayout.reservedBottomHeight)
-        .transition(AppAnimations.fadeScale)
-    }
-
-    var topBarOverlay: some View {
-        HStack {
-            if showsBackButton {
-                SolidIconButton(
-                    systemName: AppImages.back,
-                    backgroundColor: AppColors.brandSurface,
-                    foregroundColor: AppColors.primary,
-                    action: { dismiss() }
-                )
-            } else {
-                Color.clear
-                    .frame(width: AppSpacing.iconButtonSize, height: AppSpacing.iconButtonSize)
-            }
-
-            Spacer()
-
-            VStack(spacing: AppSpacing.xxs) {
-                Text(viewModel.pdfData.title ?? AppStrings.PDFInfo.unknownFile)
-                    .font(AppFonts.headline)
-                    .foregroundColor(AppColors.textPrimary)
-                    .lineLimit(1)
-
-                Button {
-                    if SubscriptionManager.shared.isGoToPageAllowed {
-                        viewModel.showGoToPageDialog = true
-                    } else {
-                        subscriptionVM.showPremiumAlert(message: subscriptionVM.goToPageRestrictedMessage)
-                    }
-                } label: {
-                    Text(viewModel.pageProgressText)
-                        .font(AppFonts.pageProgress)
-                        .foregroundColor(AppColors.primary)
-                        .padding(.horizontal, AppSpacing.sm)
-                        .padding(.vertical, AppSpacing.xxs)
-                        .background(AppColors.brandSurface)
-                        .clipShape(Capsule())
-                }
-                .buttonStyle(AppPressableStyle())
-            }
-            .padding(.horizontal, AppSpacing.md)
-
-            Spacer()
-
-            HStack(spacing: AppSpacing.xxs) {
-                topBarIconButton(systemName: AppImages.ai) {
-                    viewModel.showAIAssistant = true
-                }
-
-                topBarIconButton(systemName: AppImages.search) {
-                    viewModel.openAIRoute(.search)
-                }
-
-                topBarIconButton(systemName: AppImages.download) {
-                    viewModel.annotationViewModel.exportPdf()
-                }
-
-                topBarIconButton(systemName: AppImages.brightness) {
-                    viewModel.showBrightnessControls = true
-                }
-
-                Menu {
-                    Menu(AppStrings.ReadingMode.title) {
-                        Button(AppStrings.ReadingMode.normal) { viewModel.onReadingModeChanged(readingMode: .normal) }
-                        Button(AppStrings.ReadingMode.sepia) { viewModel.onReadingModeChanged(readingMode: .sepia) }
-                        Button(AppStrings.ReadingMode.night) { viewModel.onReadingModeChanged(readingMode: .night) }
-                        Button(AppStrings.ReadingMode.eyeComfort) { viewModel.onReadingModeChanged(readingMode: .eyeComfort) }
-                    }
-                } label: {
-                    Image(systemName: AppImages.more)
-                        .font(AppFonts.iconMedium)
-                        .foregroundColor(AppColors.textPrimary)
-                        .frame(width: AppSpacing.iconButtonSize, height: AppSpacing.iconButtonSize)
-                }
-                .buttonStyle(AppPressableStyle())
-            }
-        }
-        .padding(.horizontal, AppSpacing.sm)
-        .frame(height: AppSpacing.toolbarHeight)
-        .padding(.top, windowTopInset)
-        .background(AppColors.elevatedSurface)
-        .overlay(alignment: .bottom) {
-            Divider()
-        }
-        .appShadowLight()
-    }
-
-    private func topBarIconButton(systemName: String, action: @escaping () -> Void) -> some View {
-        SolidIconButton(
-            systemName: systemName,
-            size: AppSpacing.iconButtonSize,
-            backgroundColor: AppColors.brandSurface,
-            action: action
-        )
-    }
-}
-
-extension PDFViewerView {
-    var pageProgressText: some View {
-        VStack {
-            Spacer()
-            HStack {
-                Button {
-                    viewModel.showGoToPageDialog = true
-                } label: {
-                    Text(viewModel.pageProgressText)
-                        .font(AppFonts.pageProgress)
-                        .foregroundColor(AppColors.textPrimary)
-                        .padding(.horizontal, AppSpacing.xs)
-                        .padding(.vertical, AppSpacing.xxs)
-                        .background(AppColors.surface)
-                        .cornerRadius(AppSpacing.cornerRadiusSM)
-                }
-
-                Spacer()
-            }
-            .padding([.leading, .bottom], AppSpacing.sm)
-        }
-    }
-}
-
-extension PDFViewerView {
-    @ViewBuilder
-    func aiFeatureSheet(for route: AIFeatureRoute) -> some View {
-        switch route {
-        case .explain:
-            ExplainView(
-                selectedText: viewModel.currentSelectedText() ?? viewModel.explainSelectionText,
-                pageNumber: viewModel.currentPageNumber(),
-                documentURL: viewModel.currentPDF,
-                onAskAboutThis: {
-                    viewModel.dismissAIRoute()
-                    viewModel.openAIRoute(.chat)
-                },
-                onNavigateToPage: { page in
-                    viewModel.dismissAIRoute()
-                    viewModel.navigateToPage(page)
-                }
-            )
-        case .chat:
-            ChatView(documentID: viewModel.pdfData.key) { page in
-                viewModel.dismissAIRoute()
-                viewModel.navigateToPage(page)
-            }
-        case .search:
-            DocumentSearchView(
-                documentID: viewModel.pdfData.key,
-                documentURL: viewModel.currentPDF
-            ) { result in
-                viewModel.dismissAIRoute()
-                viewModel.navigateToPage(result.pageNumber, highlightText: result.highlightText)
-            }
-        case .summarize:
-            SummarizeView(
-                documentID: viewModel.pdfData.key,
-                documentURL: viewModel.currentPDF,
-                currentPage: viewModel.currentPageNumber(),
-                selectedText: viewModel.currentSelectedText(),
-                onAskAboutThis: {
-                    viewModel.dismissAIRoute()
-                    viewModel.openAIRoute(.chat)
-                },
-                onNavigateToPage: { page in
-                    viewModel.dismissAIRoute()
-                    viewModel.navigateToPage(page)
-                }
-            )
-        }
-    }
-
-    var brightnessSettingsSheet: some View {
-        BrightnessSettingPopupView(showPalette: $viewModel.showBrightnessControls,
-                                   value: viewModel.displayBrightness) {
-            newValue in
-            viewModel.displayBrightness = newValue
-        }
-        .adaptiveSheetDetents(compactHeight: 250)
-    }
+    PDFViewerView(pdfFile: samplePDFModelData)
+        .environmentObject(AppTheme.shared)
+        .environmentObject(DrawingToolManager.dummyData())
 }

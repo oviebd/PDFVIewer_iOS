@@ -23,6 +23,8 @@ class PDFKitViewActions: ObservableObject {
     var onPageChanged: ((Int) -> Void)?
     var onAnnotationEditFinished: (() -> Void)?
     var onExplainRequested: ((String, Int) -> Void)?
+    /// A tap on the page itself, not on a link or a drawing.
+    var onTap: (() -> Void)?
 
     init() {
         annotationEditFinishedPublisher
@@ -85,23 +87,17 @@ class PDFKitViewActions: ObservableObject {
         coordinator?.getSelectedText()
     }
 
-    func getPageText(pageNumber: Int) -> String? {
-        coordinator?.getPageText(pageNumber: pageNumber)
+    func navigateToSearchResult(pageNumber: Int, highlightText: String?, occurrence: Int = 0) {
+        coordinator?.navigateToSearchResult(pageNumber: pageNumber, highlightText: highlightText, occurrence: occurrence)
     }
 
-    func navigateToSearchResult(pageNumber: Int, highlightText: String?) {
-        coordinator?.navigateToSearchResult(pageNumber: pageNumber, highlightText: highlightText)
+    /// Moves one page back or forward.
+    func turnPage(by offset: Int) {
+        coordinator?.turnPage(by: offset)
     }
     
     deinit{
         cancellables.removeAll()
-    }
-}
-
-class UndoableCanvasView: PKCanvasView {
-    var injectedUndoManager: UndoManager?
-    override var undoManager: UndoManager? {
-        return injectedUndoManager ?? super.undoManager
     }
 }
 
@@ -111,180 +107,165 @@ struct PDFKitView: UIViewRepresentable {
     @Binding var mode: PDFAnnotationSetting
 
     @ObservedObject var actions: PDFKitViewActions
+    /// Room for the floating controls above and below the page.
+    var controlInsets: UIEdgeInsets = .zero
 
     func makeCoordinator() -> Coordinator {
         Coordinator(actions: actions)
     }
-    
 
     func makeUIView(context: Context) -> UIView {
-        let containerView = UIView()
-        containerView.clipsToBounds = true
-        
-        let pdfView = SelectablePDFView()
-        pdfView.document = PDFDocument(url: pdfURL)
-        pdfView.translatesAutoresizingMaskIntoConstraints = false
-        pdfView.translatesAutoresizingMaskIntoConstraints = false
-        
-        // Apply initial settings
-        pdfView.autoScales = settings.autoScales
-        context.coordinator.lastAutoScales = settings.autoScales
-        pdfView.displayMode = settings.displayMode
-        pdfView.displayDirection = settings.displayDirection
-        
-        containerView.addSubview(pdfView)
-
-        let canvasContainerView = UIView()
-        canvasContainerView.backgroundColor = .clear
-        canvasContainerView.isUserInteractionEnabled = false
-        canvasContainerView.clipsToBounds = true
-        canvasContainerView.translatesAutoresizingMaskIntoConstraints = false
-        containerView.addSubview(canvasContainerView)
-
-        NSLayoutConstraint.activate([
-            pdfView.leadingAnchor.constraint(equalTo: containerView.leadingAnchor),
-            pdfView.trailingAnchor.constraint(equalTo: containerView.trailingAnchor),
-            pdfView.topAnchor.constraint(equalTo: containerView.topAnchor),
-            pdfView.bottomAnchor.constraint(equalTo: containerView.bottomAnchor),
-            
-            canvasContainerView.leadingAnchor.constraint(equalTo: containerView.leadingAnchor),
-            canvasContainerView.trailingAnchor.constraint(equalTo: containerView.trailingAnchor),
-            canvasContainerView.topAnchor.constraint(equalTo: containerView.topAnchor),
-            canvasContainerView.bottomAnchor.constraint(equalTo: containerView.bottomAnchor)
-        ])
-
-        context.coordinator.pdfView = pdfView
-        context.coordinator.canvasContainerView = canvasContainerView
-        context.coordinator.containerView = containerView
-        context.coordinator.pdfURL = pdfURL
-        context.coordinator.setup()
-
-        actions.coordinator = context.coordinator
-        context.coordinator.startPollingPageChanges()
-
-        return containerView
+        let coordinator = context.coordinator
+        actions.coordinator = coordinator
+        coordinator.show(pdfURL, settings: settings)
+        return coordinator.containerView
     }
 
     func updateUIView(_ uiView: UIView, context: Context) {
-        guard let pdfView = context.coordinator.pdfView else { return }
-        context.coordinator.pdfURL = pdfURL
-        
-        if pdfView.document?.documentURL != pdfURL {
-            pdfView.document = PDFDocument(url: pdfURL)
-            context.coordinator.refreshDocument()
-        }
-
-        // Apply settings conditionally to avoid resetting zoom
-        if context.coordinator.lastAutoScales != settings.autoScales {
-            pdfView.autoScales = settings.autoScales
-            context.coordinator.lastAutoScales = settings.autoScales
-        }
-        
-        pdfView.displayMode = settings.displayMode
-        pdfView.displayDirection = settings.displayDirection
-        
-        context.coordinator.updateTool(mode)
+        let coordinator = context.coordinator
+        if coordinator.pdfURL != pdfURL { coordinator.show(pdfURL, settings: settings) }
+        coordinator.pdfView.controlInsets = controlInsets
+        coordinator.apply(settings)
+        coordinator.updateTool(mode)
     }
 
     static func dismantleUIView(_ uiView: UIView, coordinator: Coordinator) {
         coordinator.tearDown()
     }
 
-    // MARK: - Coordinator Keeps Objects Alive
+    // MARK: - Coordinator
 
-    class Coordinator: NSObject, PKCanvasViewDelegate, UIGestureRecognizerDelegate {
-        var pdfView: SelectablePDFView?
-        var canvasContainerView: UIView?
-        var containerView: UIView?
-        weak var actions: PDFKitViewActions?
-        var pdfURL: URL?
+    class Coordinator: NSObject {
+        let containerView = PageContainerView()
+        var pdfView: SelectablePDFView { containerView.pdfView }
+        private(set) var pdfURL: URL?
+        private weak var actions: PDFKitViewActions?
         private let annotationManager = PDFAnnotationManager()
-        
-        var canvasViews: [Int: PKCanvasView] = [:]
-        var pageOriginalSizes: [Int: CGSize] = [:]
-        var displayLink: CADisplayLink?
-        private var timerPublisher: AnyCancellable?
-        private let pdfSaveQueue = DispatchQueue(label: "com.yourapp.pdfSaveQueue")
-        private let annotationUndoManager = UndoManager()
-        var lastAutoScales: Bool?
+
+        private var overlays: [Int: PageOverlayView] = [:]
+        private var history = MarkupHistory()
+        private var setting = PDFAnnotationSetting.noneData()
         private var hasUnsavedChanges = false
+        private var isShowingSavedDrawing = false
+        private var lastNotifiedPage: Int?
+
+        private var isDrawing: Bool { setting.annotationTool != .none }
+
+        private var fingersDraw: Bool {
+            MarkupInput.saved.fingersDraw(isPad: containerView.traitCollection.userInterfaceIdiom == .pad,
+                                          pencilSeen: MarkupInput.pencilSeen)
+        }
 
         init(actions: PDFKitViewActions) {
             self.actions = actions
             super.init()
+            setUpViews()
+            observePDFView()
         }
 
-        func setup() {
-            guard let pdfView = pdfView else { return }
-            
-            refreshDocument()
+        private func setUpViews() {
+            pdfView.pageOverlayViewProvider = self
 
+            let tap = UITapGestureRecognizer(target: self, action: #selector(tapped))
+            tap.delegate = self
+            tap.cancelsTouchesInView = false
+            containerView.addGestureRecognizer(tap)
+
+            for direction in [UISwipeGestureRecognizer.Direction.left, .right] {
+                let swipe = UISwipeGestureRecognizer(target: self, action: #selector(swiped))
+                swipe.direction = direction
+                swipe.delegate = self
+                containerView.addGestureRecognizer(swipe)
+            }
+
+            containerView.addGestureRecognizer(PencilDetector { [weak self] in
+                guard !MarkupInput.pencilSeen else { return }
+                MarkupInput.pencilSeen = true
+                self?.applyTool()
+            })
+        }
+
+        private func observePDFView() {
             pdfView.onExplainRequested = { [weak self] text, pageNumber in
                 self?.actions?.selectedText = text
                 self?.actions?.selectedPageNumber = pageNumber
                 self?.actions?.onExplainRequested?(text, pageNumber)
             }
-            
-            NotificationCenter.default.addObserver(
-                self,
-                selector: #selector(selectionChanged),
-                name: .PDFViewSelectionChanged,
-                object: pdfView
-            )
-            
-            NotificationCenter.default.addObserver(
-                self,
-                selector: #selector(pdfViewChanged),
-                name: .PDFViewPageChanged,
-                object: pdfView
-            )
-            
-            NotificationCenter.default.addObserver(
-                self,
-                selector: #selector(pdfViewChanged),
-                name: .PDFViewScaleChanged,
-                object: pdfView
-            )
-            
-            NotificationCenter.default.addObserver(
-                self,
-                selector: #selector(pdfViewChanged),
-                name: .PDFViewVisiblePagesChanged,
-                object: pdfView
-            )
-            
-            startDisplayLink()
+            pdfView.onReadingPageChanged = { [weak self] in self?.pageChanged() }
+            let center = NotificationCenter.default
+            center.addObserver(self, selector: #selector(selectionChanged), name: .PDFViewSelectionChanged, object: pdfView)
+            for name in [Notification.Name.PDFViewPageChanged, .PDFViewVisiblePagesChanged] {
+                center.addObserver(self, selector: #selector(pageChanged), name: name, object: pdfView)
+            }
         }
-        
-        func refreshDocument() {
-          
-            canvasViews.values.forEach { $0.removeFromSuperview() }
-            canvasViews.removeAll()
-            pageOriginalSizes.removeAll() // We don't need this pre-calculated anymore
-            
-            // Refresh canvases from memory cache (in case they were loaded by ViewModel)
-            refreshCanvasesFromCache()
-            
-            // Initial layout update
-            updateCanvasFrames()
+
+        // MARK: - Document
+
+        func show(_ url: URL, settings: PDFSettings) {
+            pdfURL = url
+            overlays = [:]
+            history = MarkupHistory()
+            updateUndoRedoStates()
+            let document = ReaderDocument(url: url)
+            document?.readingMode = settings.readingMode
+            applyLayout(settings)
+            pdfView.document = document
+            pdfView.fit(force: true)
+            applyColors(settings.readingMode)
         }
-        
-        func startDisplayLink() {
-            displayLink = CADisplayLink(target: self, selector: #selector(updateCanvasFrames))
-            displayLink?.add(to: .main, forMode: .common)
+
+        func apply(_ settings: PDFSettings) {
+            if (pdfView.displayMode == .singlePage) != settings.turnsPages {
+                let page = pdfView.currentPage
+                applyLayout(settings)
+                pdfView.fit(force: true)
+                if let page { pdfView.show(page) }
+            }
+            if let document = pdfView.document as? ReaderDocument, document.readingMode != settings.readingMode {
+                changePageColor(of: document, to: settings.readingMode)
+            }
         }
-        
-        func stopDisplayLink() {
-            displayLink?.invalidate()
-            displayLink = nil
+
+        private func applyLayout(_ settings: PDFSettings) {
+            pdfView.displayMode = settings.turnsPages ? .singlePage : .singlePageContinuous
+            pdfView.displayDirection = .vertical
+            pdfView.pageBreakMargins = UIEdgeInsets(top: 5, left: 0, bottom: 5, right: 0)
+            containerView.setNeedsLayout()
+            containerView.layoutIfNeeded()
         }
-        
-        @objc func selectionChanged() {
-            guard let pdfView = pdfView,
-                  let selection = pdfView.currentSelection,
-                  let text = selection.string?.trimmingCharacters(in: .whitespacesAndNewlines),
-                  !text.isEmpty,
-                  let page = selection.pages.first,
+
+        private func applyColors(_ mode: ReadingMode) {
+            containerView.backgroundColor = mode.surroundings
+            pdfView.backgroundColor = mode.surroundings
+            overlays.values.forEach { $0.adapt(to: mode) }
+        }
+
+        /// PDFKit keeps drawn pages. Setting the document again makes it draw them anew.
+        private func changePageColor(of document: ReaderDocument, to mode: ReadingMode) {
+            let before = containerView.window == nil ? nil : containerView.snapshotView(afterScreenUpdates: false)
+            let (place, scale) = (pdfView.place, pdfView.scaleFactor)
+
+            storeVisibleDrawings()
+            document.readingMode = mode
+            pdfView.document = nil
+            pdfView.document = document
+            pdfView.scaleFactor = scale
+            if let place { pdfView.restore(place) }
+            applyColors(mode)
+
+            guard let before else { return }
+            before.isUserInteractionEnabled = false
+            containerView.addSubview(before)
+            UIView.animate(withDuration: 0.25, delay: 0.12, options: []) { before.alpha = 0 } completion: { _ in
+                before.removeFromSuperview()
+            }
+        }
+
+        // MARK: - Page and selection
+
+        @objc private func selectionChanged() {
+            guard let text = getSelectedText(),
+                  let page = pdfView.currentSelection?.pages.first,
                   let document = pdfView.document else {
                 actions?.selectedText = ""
                 return
@@ -293,167 +274,109 @@ struct PDFKitView: UIViewRepresentable {
             actions?.selectedPageNumber = document.index(for: page) + 1
         }
 
-        @objc func pdfViewChanged() {
-            updateCanvasFrames()
-            if let page = getCurrentPageNumber() {
-                actions?.notifyPageChange(page)
-            }
-        }
-        
-        @objc func updateCanvasFrames() {
-            guard let pdfView = pdfView, let containerView = containerView, let document = pdfView.document else { return }
-            
-            // 1. Identify currently visible pages
-            let visiblePages = pdfView.visiblePages
-            var visiblePageIndices = Set<Int>()
-            
-            for page in visiblePages {
-                let index = document.index(for: page)
-                if index != NSNotFound {
-                    visiblePageIndices.insert(index)
-                }
-            }
-            
-            // 2. Remove canvases for pages that are no longer visible
-            let currentIndices = Set(canvasViews.keys)
-            let indicesToRemove = currentIndices.subtracting(visiblePageIndices)
-            
-            for index in indicesToRemove {
-                if let canvasView = canvasViews[index] {
-                    // Save latest changes to cache before removing view
-                    if let url = pdfURL {
-                        annotationManager.updateCache(for: index, canvasView: canvasView, pdfURL: url)
-                    }
-                    canvasView.removeFromSuperview()
-                    canvasViews.removeValue(forKey: index)
-                }
-            }
-            
-            // 3. Add/Update canvases for visible pages
-            for pageIndex in visiblePageIndices {
-                guard let page = document.page(at: pageIndex) else { continue }
-                let pageBounds = page.bounds(for: .mediaBox)
-                let displayedPageFrame = pdfView.convert(pageBounds, from: page)
-                
-                // Create canvas if needed
-                if canvasViews[pageIndex] == nil {
-                    let canvasView = UndoableCanvasView()
-                    canvasView.injectedUndoManager = annotationUndoManager
-                    canvasView.backgroundColor = .clear
-                    canvasView.isOpaque = false
-                    canvasView.drawingPolicy = .anyInput
-                    canvasView.delegate = self
-                    
-                    // Set correct tool (we need to access the current mode logic here)
-                    // Since 'mode' is not directly accessible in Coordinator, we rely on updateTool being called or default
-                    // We can re-apply the current tool state if we had access to it.
-                    // Ideally, we store the current tool in the Coordinator.
-                    if let tool = self.currentTool {
-                        canvasView.tool = tool
-                        canvasView.isUserInteractionEnabled = self.isDrawingEnabled
-                    } else {
-                        canvasView.isUserInteractionEnabled = false
-                    }
-
-                    canvasView.bounds = CGRect(origin: .zero, size: pageBounds.size)
-                    
-                    // Load drawing from cache
-                    if let url = pdfURL, let drawing = annotationManager.getDrawing(for: pageIndex, pdfURL: url) {
-                        canvasView.drawing = drawing
-                    }
-                    
-                    canvasContainerView?.addSubview(canvasView)
-                    canvasViews[pageIndex] = canvasView
-                }
-                
-                // Update frame
-                if let canvasView = canvasViews[pageIndex] {
-                     let visibleBounds = containerView.bounds
-                     // Optimization: Only show if actually intersecting visible area (though visiblePages check covers mostly)
-                     if visibleBounds.intersects(displayedPageFrame) {
-                         canvasView.isHidden = false
-                         let scaleX = displayedPageFrame.width / pageBounds.width
-                         let scaleY = displayedPageFrame.height / pageBounds.height
-                         canvasView.center = CGPoint(x: displayedPageFrame.midX, y: displayedPageFrame.midY)
-                         canvasView.transform = CGAffineTransform(scaleX: scaleX, y: scaleY)
-                     } else {
-                         canvasView.isHidden = true
-                     }
-                }
-            }
+        @objc private func pageChanged() {
+            guard let page = getCurrentPageNumber(), page != lastNotifiedPage else { return }
+            lastNotifiedPage = page
+            actions?.notifyPageChange(page)
         }
 
-        // We need to store current tool state to apply to new canvases
-        var currentTool: PKTool?
-        var isDrawingEnabled: Bool = false
-
-        func startPollingPageChanges() {
-            timerPublisher?.cancel()
-            timerPublisher = Timer.publish(every: 0.1, on: .main, in: .common)
-                .autoconnect()
-                .map { [weak self] _ -> Int? in
-                    self?.getCurrentPageNumber()
-                }
-                .compactMap { $0 }
-                .removeDuplicates()
-                .debounce(for: .milliseconds(300), scheduler: RunLoop.main)
-                .sink { [weak self] currentIndex in
-                    self?.actions?.notifyPageChange(currentIndex)
-                }
+        @objc private func tapped(_ gesture: UITapGestureRecognizer) {
+            let point = gesture.location(in: pdfView)
+            if let page = pdfView.page(for: point, nearest: false),
+               page.annotation(at: pdfView.convert(point, to: page))?.type == "Link" { return }
+            if pdfView.currentSelection != nil || pdfView.highlightedSelections != nil {
+                pdfView.clearSelection()
+                pdfView.highlightedSelections = nil
+                return
+            }
+            actions?.onTap?()
         }
+
+        @objc private func swiped(_ gesture: UISwipeGestureRecognizer) {
+            turnPage(by: gesture.direction == .left ? 1 : -1)
+        }
+
+        func turnPage(by offset: Int) {
+            guard let current = getCurrentPageNumber(), let count = getTotalPageNumber(),
+                  (1 ... count).contains(current + offset) else { return }
+            if pdfView.displayMode == .singlePage, !UIAccessibility.isReduceMotionEnabled {
+                let slide = CATransition()
+                slide.type = .push
+                slide.subtype = offset > 0 ? .fromRight : .fromLeft
+                slide.duration = 0.28
+                slide.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+                pdfView.layer.add(slide, forKey: "turnPage")
+            }
+            goToPage(current + offset)
+        }
+
+        // MARK: - Markup
 
         func updateTool(_ setting: PDFAnnotationSetting) {
-            let tool: PKTool
-            let isDrawingEnabled = setting.annotationTool != .none
-            self.isDrawingEnabled = isDrawingEnabled
-            pdfView?.isDrawingEnabled = isDrawingEnabled
-            
-            switch setting.annotationTool {
-            case .pen:
-                tool = PKInkingTool(.pen, color: setting.color, width: setting.lineWidth)
-            case .pencil:
-                tool = PKInkingTool(.pencil, color: setting.color, width: setting.lineWidth)
-            case .highlighter:
-                tool = PKInkingTool(.marker, color: setting.color, width: setting.lineWidth)
-            case .eraser:
-                tool = PKEraserTool(.vector)
-            default:
-                tool = PKInkingTool(.pen, color: .clear, width: 0)
-            }
-            self.currentTool = tool
-            
-            pdfView?.isUserInteractionEnabled = !isDrawingEnabled
-            canvasContainerView?.isUserInteractionEnabled = isDrawingEnabled
-            
-            for canvasView in canvasViews.values {
-                canvasView.tool = tool
-                canvasView.isUserInteractionEnabled = isDrawingEnabled
-            }
+            guard setting != self.setting else { return }
+            self.setting = setting
+            applyTool()
         }
 
-        func canvasViewDrawingDidChange(_ canvasView: PKCanvasView) {
-            // Find page index for this canvas
-            if let index = canvasViews.first(where: { $0.value === canvasView })?.key, let url = pdfURL {
-                 annotationManager.updateCache(for: index, canvasView: canvasView, pdfURL: url)
-            }
+        private func applyTool() {
+            pdfView.isDrawingEnabled = isDrawing
+            // Turns off text selection, so that it does not compete with the canvas.
+            pdfView.isInMarkupMode = isDrawing
+            if isDrawing { pdfView.clearSelection() }
+            // One finger draws and two scroll. With a Pencil, fingers are free to scroll.
+            pdfView.scrollView?.panGestureRecognizer.minimumNumberOfTouches = isDrawing && fingersDraw ? 2 : 1
+            overlays.values.forEach(applyTool)
+        }
+
+        private func applyTool(to overlay: PageOverlayView) {
+            overlay.isUserInteractionEnabled = isDrawing
+            overlay.canvas.drawingPolicy = fingersDraw ? .anyInput : .pencilOnly
+            if let tool = setting.inkingTool { overlay.canvas.tool = tool }
+        }
+
+        private func showSavedDrawing(on overlay: PageOverlayView) {
+            guard let url = pdfURL else { return }
+            isShowingSavedDrawing = true
+            overlay.canvas.drawing = annotationManager.getDrawing(for: overlay.pageIndex, pdfURL: url) ?? PKDrawing()
+            isShowingSavedDrawing = false
+        }
+
+        private func storeVisibleDrawings() {
+            guard let url = pdfURL else { return }
+            annotationManager.syncViewsToCache(canvasViews: overlays.mapValues(\.canvas), pdfURL: url)
+        }
+
+        func loadAnnotations(from data: Data?, for url: URL) {
+            annotationManager.loadAnnotations(from: data, for: url)
+            overlays.values.forEach(showSavedDrawing)
+        }
+
+        func undo() {
+            if let step = history.undo() { restore(step.before, onPage: step.page) }
+        }
+
+        func redo() {
+            if let step = history.redo() { restore(step.after, onPage: step.page) }
+        }
+
+        private func restore(_ drawing: PKDrawing, onPage index: Int) {
+            guard let url = pdfURL else { return }
+            annotationManager.store(drawing, for: index, pdfURL: url)
+            if let overlay = overlays[index] { showSavedDrawing(on: overlay) }
+            let isVisible = pdfView.visiblePages.contains { pdfView.document?.index(for: $0) == index }
+            if !isVisible { goToPage(index + 1) }
+            markupChanged()
+        }
+
+        private func markupChanged() {
             hasUnsavedChanges = true
             updateUndoRedoStates()
             actions?.notifyAnnotationEditingFinished()
         }
 
-        func loadAnnotations(from data: Data?, for url: URL) {
-            // Relaxed check: always attempt to load/update cache if data is provided,
-            // even if the URL already exists in the cache.
-            // If data is nil, it will clear annotations for the given URL.
-            annotationManager.loadAnnotations(from: data, for: url)
-            refreshCanvasesFromCache()
-        }
-
-        private func refreshCanvasesFromCache() {
-            guard let url = pdfURL else { return }
-            for (pageIndex, canvasView) in canvasViews {
-                canvasView.drawing = annotationManager.getDrawing(for: pageIndex, pdfURL: url) ?? PKDrawing()
-            }
+        private func updateUndoRedoStates() {
+            if actions?.canUndo != history.canUndo { actions?.canUndo = history.canUndo }
+            if actions?.canRedo != history.canRedo { actions?.canRedo = history.canRedo }
         }
 
         func savePendingChanges() {
@@ -461,138 +384,144 @@ struct PDFKitView: UIViewRepresentable {
         }
 
         func saveToDB(completion: ((Bool) -> Void)? = nil) {
-            guard let url = pdfURL else {
-                completion?(false)
-                return
-            }
-            
             hasUnsavedChanges = false
-
-            // Sync active views to cache first
-            annotationManager.syncViewsToCache(canvasViews: canvasViews, pdfURL: url)
-            
-            // Trigger the ViewModel to save to DB
-            // We can do this via the actions publisher or a callback
+            storeVisibleDrawings()
             actions?.onAnnotationEditFinished?()
-            completion?(true)
+            completion?(pdfURL != nil)
         }
 
         func saveAnnotatedCopy(completion: @escaping (URL?) -> Void) {
-            guard let pdfView = pdfView,
-                  let document = pdfView.document,
-                  let url = pdfURL else {
-                completion(nil)
-                return
+            // A plain document: the export must not pick up the page color.
+            guard let url = pdfURL else { return completion(nil) }
+            storeVisibleDrawings()
+            let (manager, drawings) = (annotationManager, annotationManager.drawings(for: url))
+            DispatchQueue.global(qos: .userInitiated).async {
+                completion(PDFDocument(url: url).flatMap {
+                    manager.exportFlattenedPDF(pdfDocument: $0, drawings: drawings, originalURL: url)
+                })
             }
-            
-            // Sync active views to cache first to ensure latest drawings are included
-            annotationManager.syncViewsToCache(canvasViews: canvasViews, pdfURL: url)
-            
-            let savedURL = annotationManager.exportFlattenedPDF(
-                pdfDocument: document,
-                canvasViews: canvasViews,
-                originalURL: url
-            )
-            completion(savedURL)
         }
+
+        // MARK: - Moving around
 
         /// Zooms relative to what is on screen. The fit scale differs per device and page size,
         /// so absolute steps from 1.0 jumped, or even went the wrong way.
         func zoom(by factor: CGFloat) {
-            guard let pdfView else { return }
-            let fit = pdfView.scaleFactorForSizeToFit
-            let range = min(fit, 1) * 0.5 ... max(fit, 1) * 5
-            pdfView.scaleFactor = min(max(pdfView.scaleFactor * factor, range.lowerBound), range.upperBound)
+            pdfView.scaleFactor = min(max(pdfView.scaleFactor * factor, pdfView.minScaleFactor), pdfView.maxScaleFactor)
         }
 
         func goToPage(_ number: Int) {
-            guard let pdfView = pdfView,
-                  let document = pdfView.document,
-                  number > 0, number <= document.pageCount,
-                  let page = document.page(at: number - 1) else { return }
-            pdfView.go(to: page)
-        }
-
-        func updateUndoRedoStates() {
-            actions?.canUndo = annotationUndoManager.canUndo
-            actions?.canRedo = annotationUndoManager.canRedo
+            guard number > 0, let page = pdfView.document?.page(at: number - 1) else { return }
+            pdfView.show(page)
+            pageChanged()
         }
 
         func getTotalPageNumber() -> Int? {
-            return pdfView?.document?.pageCount
-        }
-
-        func undo() {
-            annotationUndoManager.undo()
-            updateUndoRedoStates()
-        }
-
-        func redo() {
-            annotationUndoManager.redo()
-            updateUndoRedoStates()
+            pdfView.document?.pageCount
         }
 
         func getCurrentPageNumber() -> Int? {
-            guard let pdfView = pdfView, let currentPage = pdfView.currentPage,
-                  let index = pdfView.document?.index(for: currentPage) else {
-                return nil
-            }
+            guard let page = pdfView.readingPage, let index = pdfView.document?.index(for: page),
+                  index != NSNotFound else { return nil }
             return index + 1
         }
 
         func getSelectedText() -> String? {
-            guard let text = pdfView?.currentSelection?.string?.trimmingCharacters(in: .whitespacesAndNewlines),
+            guard let text = pdfView.currentSelection?.string?.trimmingCharacters(in: .whitespacesAndNewlines),
                   !text.isEmpty else {
                 return nil
             }
             return text
         }
 
-        func getPageText(pageNumber: Int) -> String? {
-            guard let document = pdfView?.document else { return nil }
-            let index = pageNumber - 1
-            guard index >= 0, index < document.pageCount else { return nil }
-            return document.page(at: index)?.string
-        }
-
-        func navigateToSearchResult(pageNumber: Int, highlightText: String?) {
+        func navigateToSearchResult(pageNumber: Int, highlightText: String?, occurrence: Int) {
             goToPage(pageNumber)
-            guard let pdfView = pdfView,
-                  let document = pdfView.document,
-                  pageNumber > 0,
-                  pageNumber <= document.pageCount,
-                  let page = document.page(at: pageNumber - 1) else {
-                return
-            }
-
-            if let highlightText,
-               !highlightText.isEmpty,
-               let pageText = page.string,
-               let range = pageText.range(of: highlightText, options: .caseInsensitive) {
-                let nsRange = NSRange(range, in: pageText)
-                if let selection = page.selection(for: nsRange) {
-                    pdfView.currentSelection = selection
-                    pdfView.go(to: selection)
-                    pdfView.setCurrentSelection(selection, animate: true)
-                } else {
-                    pdfView.go(to: page)
-                }
-            } else {
-                pdfView.go(to: page)
-            }
+            guard pageNumber > 0, let page = pdfView.document?.page(at: pageNumber - 1),
+                  let highlightText, let text = page.string,
+                  let range = text.ranges(ofText: highlightText).dropFirst(occurrence).first ?? text.ranges(ofText: highlightText).first,
+                  let selection = page.selection(for: NSRange(range, in: text)) else { return }
+            selection.color = MarkupColor.yellow.uiColor
+            pdfView.highlightedSelections = [selection]
+            pdfView.reveal(selection)
         }
 
-        /// Must be called when the view goes away: the display link retains this object,
-        /// so `deinit` alone would never run.
+        /// Must be called when the view goes away.
         func tearDown() {
             savePendingChanges()
-            stopDisplayLink()
-            timerPublisher?.cancel()
             NotificationCenter.default.removeObserver(self)
         }
+    }
+}
 
-        deinit {
-            NotificationCenter.default.removeObserver(self)
+// MARK: - Drawing layers
+
+extension PDFKitView.Coordinator: PDFPageOverlayViewProvider {
+    func pdfView(_ view: PDFView, overlayViewFor page: PDFPage) -> UIView? {
+        guard let document = view.document else { return nil }
+        let index = document.index(for: page)
+        guard index != NSNotFound else { return nil }
+        if let overlay = overlays[index] { return overlay }
+
+        let overlay = PageOverlayView(page: page, pageIndex: index, box: view.displayBox)
+        overlay.adapt(to: (document as? ReaderDocument)?.readingMode ?? .normal)
+        overlay.canvas.delegate = self
+        overlays[index] = overlay
+        showSavedDrawing(on: overlay)
+        applyTool(to: overlay)
+        return overlay
+    }
+
+    func pdfView(_ pdfView: PDFView, willEndDisplayingOverlayView overlayView: UIView, for page: PDFPage) {
+        guard let overlay = overlayView as? PageOverlayView, overlays[overlay.pageIndex] === overlay else { return }
+        if let url = pdfURL { annotationManager.store(overlay.canvas.drawing, for: overlay.pageIndex, pdfURL: url) }
+        overlays[overlay.pageIndex] = nil
+    }
+}
+
+extension PDFKitView.Coordinator: PKCanvasViewDelegate {
+    func canvasViewDidBeginUsingTool(_ canvasView: PKCanvasView) {
+        history.beginGesture()
+    }
+
+    func canvasViewDrawingDidChange(_ canvasView: PKCanvasView) {
+        guard !isShowingSavedDrawing, let url = pdfURL,
+              let index = overlays.first(where: { $0.value.canvas === canvasView })?.key else { return }
+        let before = annotationManager.getDrawing(for: index, pdfURL: url) ?? PKDrawing()
+        guard before != canvasView.drawing else { return }
+        history.record(page: index, before: before, after: canvasView.drawing)
+        annotationManager.store(canvasView.drawing, for: index, pdfURL: url)
+        markupChanged()
+    }
+}
+
+extension PDFKitView.Coordinator: UIGestureRecognizerDelegate {
+    func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
+        if gesture is UISwipeGestureRecognizer {
+            // Zoomed in, a swipe moves around the page.
+            return pdfView.displayMode == .singlePage && pdfView.isFitted && !isDrawing
         }
+        return !isDrawing
+    }
+
+    func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+        true
+    }
+
+    /// A double tap zooms or selects a word. It is not two single taps.
+    func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldRequireFailureOf other: UIGestureRecognizer) -> Bool {
+        gesture is UITapGestureRecognizer && ((other as? UITapGestureRecognizer)?.numberOfTapsRequired ?? 0) > 1
+    }
+}
+
+extension String {
+    /// Every place `text` occurs, ignoring case and accents.
+    func ranges(ofText text: String) -> [Range<String.Index>] {
+        guard !text.isEmpty else { return [] }
+        var (found, start): ([Range<String.Index>], String.Index) = ([], startIndex)
+        while let range = range(of: text, options: [.caseInsensitive, .diacriticInsensitive], range: start ..< endIndex) {
+            found.append(range)
+            start = range.upperBound
+        }
+        return found
     }
 }

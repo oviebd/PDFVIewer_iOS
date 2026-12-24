@@ -37,14 +37,8 @@ enum AppImages {
     /// Theme: dark
     static let themeDark = "moon.fill"
 
-    /// Premium membership
-    static let crown = "crown.fill"
-
     /// Restore purchases
     static let restore = "arrow.clockwise"
-
-    /// Manage billing / subscription
-    static let creditCard = "creditcard"
 
     /// Forward chevron
     static let chevronRight = "chevron.right"
@@ -82,7 +76,41 @@ enum AppImages {
     /// Heart filled (favorite)
     static let heartFill = "heart.fill"
     
+    // MARK: - Reader
+
+    static let menuDots = "ellipsis"
+
+    /// Chosen
+    static let check = "checkmark"
+    static let markup = "pencil.tip.crop.circle"
+    static let share = "square.and.arrow.up"
+    static let readingMode = "sun.max"
+    static let send = "arrow.up"
+    static let goToPage = "arrow.right.doc.on.clipboard"
+    static let clear = "xmark.circle.fill"
+
     // MARK: - Folders & Organization
+
+    /// All documents
+    static let library = "books.vertical"
+
+    /// Recently opened
+    static let clock = "clock"
+
+    /// Folder
+    static let folder = "folder"
+
+    /// Add
+    static let plus = "plus"
+
+    /// Library view options
+    static let viewOptions = "line.3.horizontal.decrease"
+
+    /// Show or hide the sidebar
+    static let sidebar = "sidebar.left"
+
+    /// Rename
+    static let pencil = "pencil"
     
     /// Folder with plus badge
     static let folderAdd = "folder.badge.plus"
@@ -97,6 +125,9 @@ enum AppImages {
     
     /// Checkmark in circle (selected)
     static let checkCircle = "checkmark.circle.fill"
+
+    /// Select action
+    static let checkCircleOutline = "checkmark.circle"
     
     /// Empty circle (unselected)
     static let circle = "circle"

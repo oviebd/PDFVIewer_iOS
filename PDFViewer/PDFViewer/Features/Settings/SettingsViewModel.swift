@@ -1,84 +1,56 @@
 import SwiftUI
 import Combine
-import UIKit
 
 @MainActor
 final class SettingsViewModel: ObservableObject {
-    private let subscriptionManager = SubscriptionManager.shared
+    @Published private(set) var isPremium = false
+    @Published private(set) var planDetail = ""
+    @Published private(set) var canManageSubscription = false
+    @Published private(set) var isRestoring = false
+    @Published var restoreMessage: String?
+
+    private let subscriptions = SubscriptionManager.shared
+    private let store: PlanStore
     private var cancellables = Set<AnyCancellable>()
 
-    @Published var isPremium: Bool = false
-    @Published var currentPlanName: String = AppStrings.Settings.freePlan
-    @Published var expirationDate: Date?
-    @Published var willRenew: Bool = false
-    @Published var isRestoring = false
-    @Published var isShowingPaywall = false
-    @Published var alertTitle: String?
-    @Published var alertMessage: String?
-
-    init() {
-        syncFromManager()
-
-        subscriptionManager.$isPremium
+    init(store: PlanStore = RevenueCatPlanStore()) {
+        self.store = store
+        update()
+        subscriptions.objectWillChange
             .receive(on: DispatchQueue.main)
-            .assign(to: &$isPremium)
-
-        subscriptionManager.objectWillChange
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in
-                self?.syncFromManager()
-            }
+            .sink { [weak self] in self?.update() }
             .store(in: &cancellables)
     }
 
-    var planActionTitle: String {
-        isPremium ? AppStrings.Settings.changePlan : AppStrings.Settings.upgradePlan
-    }
-
-    var statusText: String? {
-        guard isPremium else { return nil }
-
-        if currentPlanName.contains("Lifetime") {
-            return AppStrings.Settings.lifetimeAccess
-        }
-
-        guard let expirationDate else { return nil }
-
-        let formatter = DateFormatter()
-        formatter.dateStyle = .medium
-        formatter.timeStyle = .none
-
-        let prefix = willRenew ? AppStrings.Settings.renewsOn : AppStrings.Settings.expiresOn
-        return "\(prefix) \(formatter.string(from: expirationDate))"
-    }
-
-    func openManageSubscription() {
+    func manageSubscription() {
         guard let url = URL(string: "https://apps.apple.com/account/subscriptions") else { return }
         UIApplication.shared.open(url)
     }
 
     func restorePurchases() {
         guard !isRestoring else { return }
-
         isRestoring = true
         Task {
             do {
-                let info = try await PurchaseManager.shared.restorePurchases()
-                let hasPremium = info.entitlements[RevenueCatConfig.entitlementId]?.isActive == true
-                alertTitle = AppStrings.Settings.restorePurchases
-                alertMessage = hasPremium ? AppStrings.Settings.restoreSuccess : AppStrings.Settings.restoreNothingFound
+                restoreMessage = try await store.restore() ? AppStrings.Settings.restoreSuccess : AppStrings.Settings.restoreNothingFound
             } catch {
-                alertTitle = AppStrings.Settings.restorePurchases
-                alertMessage = AppStrings.Settings.restoreError
+                restoreMessage = AppStrings.Settings.restoreError
             }
             isRestoring = false
         }
     }
 
-    private func syncFromManager() {
-        isPremium = subscriptionManager.isPremium
-        currentPlanName = subscriptionManager.planDisplayName
-        expirationDate = subscriptionManager.subscriptionExpirationDate
-        willRenew = subscriptionManager.subscriptionInfo?.willRenew ?? false
+    private func update() {
+        isPremium = subscriptions.isPremium
+        canManageSubscription = isPremium && subscriptions.subscriptionExpirationDate != nil
+        planDetail = Self.detail(isPremium: isPremium, expires: subscriptions.subscriptionExpirationDate, renews: subscriptions.willRenew)
+    }
+
+    /// Premium with no end date was bought once.
+    static func detail(isPremium: Bool, expires: Date?, renews: Bool) -> String {
+        guard isPremium else { return AppStrings.Settings.freeDetail }
+        guard let expires else { return "\(AppStrings.Settings.premiumDetail) \(AppStrings.Settings.lifetime)" }
+        let date = expires.formatted(date: .long, time: .omitted)
+        return "\(AppStrings.Settings.premiumDetail) \(renews ? AppStrings.Settings.renews(date) : AppStrings.Settings.ends(date))"
     }
 }

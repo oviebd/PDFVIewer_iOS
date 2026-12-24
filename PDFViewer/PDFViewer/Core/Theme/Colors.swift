@@ -10,34 +10,58 @@ import SwiftUI
 /// App-wide color definitions with automatic dark/light mode support.
 /// Use these semantic colors instead of hardcoded Color values.
 enum AppColors {
+
+    // MARK: - Tokens
+
+    // Use these in new code. The older names further down point here and go away
+    // as each screen is rebuilt.
+
+    /// Screen background
+    static let ground = Color(lightHex: 0xF1F2F7, darkHex: 0x0E0F1C)
+
+    /// Controls, sheets and grouped rows
+    static let surface = Color(lightHex: 0xFFFFFF, darkHex: 0x1E2035)
+
+    /// Quiet fill for tracks, neutral buttons and empty covers
+    static let fill = Color(lightHex: 0xE4E6EE, darkHex: 0x2A2D45)
+
+    /// Titles and icons
+    static let ink = Color(lightHex: 0x15172B, darkHex: 0xF2F3FA)
+
+    /// Metadata
+    static let inkSecondary = Color(lightHex: 0x5C6078, darkHex: 0xA6AAC4, lightContrastHex: 0x3C4056, darkContrastHex: 0xD2D5E6)
+
+    /// Main action and selection, as a fill behind white
+    static let accent = Color(lightHex: 0x383D94, darkHex: 0x5A60C8)
+
+    /// The accent for text and icons, lighter in dark mode so it stays readable
+    static let accentText = Color(lightHex: 0x383D94, darkHex: 0xA9AEF5)
+
+    /// Selected tool or row
+    static let accentSoft = Color(lightHex: 0xE6E8F6, darkHex: 0x2B2F6B)
+
+    /// Large feature cards such as Continue reading, always behind white text
+    static let feature = Color(lightHex: 0x383D94, darkHex: 0x2B2F6B)
+
+    /// iPad sidebar
+    static let sidebar = Color(lightHex: 0xE6E9F2, darkHex: 0x15172A)
+
+    /// Reading position, and nothing else
+    static let ribbon = Color(lightHex: 0xF26B59, darkHex: 0xF26B59)
     
     // MARK: - Backgrounds
     
     /// Main background color (white/dark gray)
-    static var background: Color {
-        Color(.systemBackground)
-    }
-    
-    /// Secondary background for cards, surfaces
-    static var surface: Color {
-        Color(.secondarySystemBackground)
-    }
+    static var background: Color { ground }
     
     /// Tertiary background for grouped content
-    static var surfaceSecondary: Color {
-        Color(.tertiarySystemBackground)
-    }
+    static var surfaceSecondary: Color { surface }
     
     /// Elevated surface for toolbars and import headers
-    static var surfaceLight: Color {
-        Color(light: Color(red: 0.96, green: 0.97, blue: 0.98),
-              dark: Color(red: 0.20, green: 0.20, blue: 0.22))
-    }
+    static var surfaceLight: Color { fill }
 
     /// Unselected filter pill background
-    static var pillUnselectedBackground: Color {
-        Color(.tertiarySystemBackground)
-    }
+    static var pillUnselectedBackground: Color { surface }
 
     /// Unselected filter pill border
     static var pillUnselectedBorder: Color {
@@ -46,29 +70,17 @@ enum AppColors {
     
     // MARK: - Brand Colors
     
-    /// Deep indigo brand primary
-    static var brandPrimary: Color {
-        Color(light: Color(red: 0.22, green: 0.24, blue: 0.58),
-              dark: Color(red: 0.45, green: 0.48, blue: 0.85))
-    }
+    /// Fill for the main action. For text and icons use `accentText`.
+    static var brandPrimary: Color { accent }
     
-    /// Warm coral brand secondary accent
-    static var brandSecondary: Color {
-        Color(light: Color(red: 0.95, green: 0.42, blue: 0.35),
-              dark: Color(red: 1.0, green: 0.55, blue: 0.45))
-    }
+    /// No longer coral: coral is `ribbon`, and only marks reading position.
+    static var brandSecondary: Color { accent }
     
     /// Tinted brand surface for cards and highlights
-    static var brandSurface: Color {
-        Color(light: brandPrimary.opacity(0.08),
-              dark: brandPrimary.opacity(0.15))
-    }
+    static var brandSurface: Color { accentSoft }
     
     /// Elevated card surface above standard cardBackground
-    static var elevatedSurface: Color {
-        Color(light: Color(red: 1.0, green: 1.0, blue: 1.0),
-              dark: Color(red: 0.17, green: 0.17, blue: 0.19))
-    }
+    static var elevatedSurface: Color { surface }
     
     /// Pressed state for interactive elements
     static var interactivePressed: Color {
@@ -88,14 +100,7 @@ enum AppColors {
     }
     
     /// Primary brand color (maps to brandPrimary)
-    static var primary: Color {
-        brandPrimary
-    }
-    
-    /// Secondary/accent color
-    static var accent: Color {
-        brandSecondary
-    }
+    static var primary: Color { accent }
     
     /// Success color
     static var success: Color {
@@ -115,19 +120,13 @@ enum AppColors {
     // MARK: - Text Colors
     
     /// Primary label color
-    static var textPrimary: Color {
-        Color(.label)
-    }
+    static var textPrimary: Color { ink }
     
     /// Secondary label color
-    static var textSecondary: Color {
-        Color(.secondaryLabel)
-    }
+    static var textSecondary: Color { inkSecondary }
     
     /// Tertiary label color
-    static var textTertiary: Color {
-        Color(.tertiaryLabel)
-    }
+    static var textTertiary: Color { inkSecondary }
     
     /// Text on primary color (for buttons, etc.)
     static var onPrimary: Color {
@@ -136,10 +135,8 @@ enum AppColors {
     
     // MARK: - Semantic Colors
     
-    /// Favorite heart color
-    static var favorite: Color {
-        Color(.systemRed)
-    }
+    /// Favorite heart color. Red is kept for deleting.
+    static var favorite: Color { accentText }
     
     /// Inactive/disabled color
     static var inactive: Color {
@@ -157,15 +154,10 @@ enum AppColors {
     }
 
     /// Secondary button background (cancel, neutral actions)
-    static var secondaryButtonBackground: Color {
-        Color(.quaternarySystemFill)
-    }
+    static var secondaryButtonBackground: Color { fill }
 
     /// Subtle tinted circle behind alert/premium icons
-    static var iconBadgeBackground: Color {
-        Color(light: Color(.systemBlue).opacity(0.12),
-              dark: Color(.systemBlue).opacity(0.22))
-    }
+    static var iconBadgeBackground: Color { accentSoft }
 
     /// Modal scrim overlay
     static var scrim: Color {
@@ -179,40 +171,24 @@ enum AppColors {
     }
     
     /// Chat bubble — user message
-    static var chatBubbleUser: Color {
-        brandPrimary
-    }
+    static var chatBubbleUser: Color { accent }
     
     /// Chat bubble — assistant message
-    static var chatBubbleAssistant: Color {
-        Color(light: Color(red: 0.94, green: 0.94, blue: 0.96),
-              dark: Color(red: 0.22, green: 0.22, blue: 0.24))
-    }
+    static var chatBubbleAssistant: Color { surface }
     
     /// Slider track fill
-    static var sliderTrack: Color {
-        brandPrimary
-    }
+    static var sliderTrack: Color { accent }
     
     /// Slider track background
-    static var sliderTrackBackground: Color {
-        Color(.systemGray5)
-    }
+    static var sliderTrackBackground: Color { fill }
     
     // MARK: - Filter/Folder Colors
     
-    static var filterAll: Color { Color(.systemBlue) }
-    static var filterFavorite: Color { Color(.systemRed) }
-    static var filterRecent: Color { Color(.systemGreen) }
+    static var filterAll: Color { accent }
+    static var filterFavorite: Color { accent }
+    static var filterRecent: Color { accent }
     
-    /// Colors for custom folders (cycles through)
-    static let folderColors: [Color] = [
-        .purple, .orange, .teal, .pink, .indigo, .cyan
-    ]
-    
-    static func folderColor(for index: Int) -> Color {
-        folderColors[index % folderColors.count]
-    }
+    static func folderColor(for index: Int) -> Color { accent }
     
     // MARK: - Shadow Colors
     
@@ -238,62 +214,40 @@ enum AppColors {
     }
     
     /// Overlay background (adapts to theme)
-    static var overlayBackground: Color {
-        Color(.systemBackground)
-    }
+    static var overlayBackground: Color { surface }
     
     /// Card background for list items
-    static var cardBackground: Color {
-        Color(.secondarySystemBackground)
-    }
+    static var cardBackground: Color { surface }
     
     /// Favorite button background
-    static var buttonBackground: Color {
-        Color(.tertiarySystemBackground)
-    }
+    static var buttonBackground: Color { fill }
     
     // MARK: - Gradient Colors
     
-    static var primaryGradient: [Color] {
-        [brandPrimary, Color(light: Color(red: 0.32, green: 0.34, blue: 0.68),
-                             dark: Color(red: 0.55, green: 0.58, blue: 0.92))]
-    }
+    static var primaryGradient: [Color] { [accent, accent] }
 
-    static var premiumGradient: [Color] {
-        [brandPrimary, brandSecondary]
-    }
-    
-    static var thumbnailGradient: [Color] {
-        [Color(.systemGray6), Color(.systemGray5)]
-    }
-
-    // MARK: - Toolbar / Annotation Tools
-
-    static var toolSelected: Color {
-        Color(light: Color(red: 1.0, green: 0.34, blue: 0.13),
-              dark: Color(red: 1.0, green: 0.45, blue: 0.25))
-    }
-
-    static var toolUnselected: Color {
-        Color(.secondaryLabel)
-    }
-    
-    // MARK: - Annotation Colors
-    
-    static let annotationColors: [UIColor] = [
-        .red, .green, .blue, .yellow, .orange, .purple, .black, .gray
-    ]
-    
-    // MARK: - Disabled state
-    
-    static var disabledToolColor: Color {
-        Color(light: Color(red: 0.2, green: 0.25, blue: 0.35).opacity(0.3),
-              dark: Color(.secondaryLabel).opacity(0.35))
-    }
+    static var thumbnailGradient: [Color] { [fill, fill] }
 }
 
 // MARK: - Color Extension for Theme Support
 extension Color {
+    init(lightHex: UInt32, darkHex: UInt32) {
+        self.init(light: Color(hex: lightHex), dark: Color(hex: darkHex))
+    }
+
+    /// The last two are used when Increase Contrast is on.
+    init(lightHex: UInt32, darkHex: UInt32, lightContrastHex: UInt32, darkContrastHex: UInt32) {
+        self = Color(UIColor { traits in
+            let isDark = traits.userInterfaceStyle == .dark
+            if traits.accessibilityContrast == .high { return UIColor(Color(hex: isDark ? darkContrastHex : lightContrastHex)) }
+            return UIColor(Color(hex: isDark ? darkHex : lightHex))
+        })
+    }
+
+    private init(hex: UInt32) {
+        self.init(red: Double(hex >> 16 & 0xFF) / 255, green: Double(hex >> 8 & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
+    }
+
     /// Creates a color that adapts to light/dark mode
     init(light: Color, dark: Color) {
         self = Color(UIColor { traitCollection in

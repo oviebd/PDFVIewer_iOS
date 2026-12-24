@@ -7,27 +7,34 @@
 
 import SwiftUI
 
+/// Round icon button that floats over a document.
 struct ControlButton: View {
-    var systemName: String
-    var color: Color = AppColors.elevatedSurface
-    var foreground: Color = AppColors.textPrimary
-    var action: () -> Void
+    let systemName: String
+    let accessibilityLabel: String
+    let action: () -> Void
 
     var body: some View {
-        SolidCircleButton(size: AppSpacing.iconButtonSize, backgroundColor: color, action: action) {
+        Button {
+            AppHaptics.light()
+            action()
+        } label: {
             Image(systemName: systemName)
-                .font(AppFonts.controlButton)
-                .foregroundColor(foreground)
+                .font(AppFonts.iconMedium)
+                .foregroundColor(AppColors.ink)
+                .frame(width: AppSpacing.iconButtonSize, height: AppSpacing.iconButtonSize)
+                .contentShape(Circle())
+                .floatingChrome(in: Circle())
         }
-        .appShadowMedium()
+        .buttonStyle(AppPressableStyle())
+        .accessibilityLabel(accessibilityLabel)
     }
 }
 
 #Preview {
     VStack(spacing: AppSpacing.lg) {
-        ControlButton(systemName: "plus") {}
-        ControlButton(systemName: "minus", color: AppColors.primary, foreground: AppColors.onPrimary) {}
+        ControlButton(systemName: AppImages.zoomIn, accessibilityLabel: AppStrings.Viewer.zoomIn) {}
+        ControlButton(systemName: AppImages.zoomOut, accessibilityLabel: AppStrings.Viewer.zoomOut) {}
     }
     .padding()
-    .background(AppColors.surfaceSecondary)
+    .background(AppColors.ground)
 }

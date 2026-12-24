@@ -2,229 +2,188 @@
 //  CloudBrowseView.swift
 //  PDFViewer
 //
-//  Step 5 — Browse PDFs backed up to iCloud and import them locally.
+//  What is backed up to iCloud, and getting it back onto this device.
 //
 
 import SwiftUI
 
 struct CloudBrowseView: View {
-    @StateObject private var viewModel: CloudSyncViewModel
-    @State private var showPaywall = false
+    @ObservedObject var controller: LibraryController
+    @ObservedObject var cloud: CloudSyncViewModel
+    @ObservedObject var library: PDFListViewModel
 
-    init(viewModel: CloudSyncViewModel) {
-        _viewModel = StateObject(wrappedValue: viewModel)
-    }
-
-    init() {
-        _viewModel = StateObject(wrappedValue: CloudSyncViewModel(coordinator: .makeDefault()))
-    }
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
 
     var body: some View {
-        ZStack {
-            content
-                .readableContentWidth()
-                .frame(maxWidth: .infinity)
-        }
-        .appScreenBackground()
-        .appToast(message: viewModel.toastMessage)
-        .navigationTitle(AppStrings.Cloud.browseTitle)
-        .navigationBarTitleDisplayMode(.inline)
-        .solidNavigationChrome()
-        .toolbar {
-            if viewModel.isPremium && viewModel.isAvailable {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button {
-                        viewModel.refresh()
-                    } label: {
-                        Image(systemName: AppImages.restore)
-                    }
-                    .disabled(viewModel.isLoading)
-                }
-            }
-        }
-        .onAppear { viewModel.refresh() }
-        .fullScreenCover(isPresented: $showPaywall) { PlanPage() }
+        content
+            .appScreenBackground()
+            .navigationTitle(AppStrings.Cloud.backupTitle)
+            .navigationBarTitleDisplayMode(.large)
+            .onAppear(perform: cloud.refresh)
+            // Premium was just bought, or a backup just finished.
+            .onChange(of: cloud.isPremium) { cloud.refresh() }
+            .onReceive(NotificationCenter.default.publisher(for: .pdfLibraryDidChange)) { _ in cloud.refresh() }
     }
 
     @ViewBuilder
     private var content: some View {
-        if !viewModel.isPremium {
-            premiumState
-        } else if !viewModel.isAvailable {
-            AppEmptyState(
-                icon: AppImages.cloudSlash,
-                title: AppStrings.Cloud.signedOutTitle,
-                subtitle: AppStrings.Cloud.signedOutSubtitle
-            )
-        } else if viewModel.isLoading && viewModel.remoteItems.isEmpty {
+        if !cloud.isPremium {
+            message(AppImages.cloud, AppStrings.Cloud.premiumTitle, AppStrings.Cloud.premiumSubtitle, AppStrings.Premium.see) {
+                controller.plan.isShowingPaywall = true
+            }
+        } else if !cloud.isAvailable {
+            message(AppImages.cloudSlash, AppStrings.Cloud.signedOutTitle, AppStrings.Cloud.signedOutSubtitle,
+                    AppStrings.Cloud.retry, cloud.refresh)
+        } else if cloud.remoteItems.isEmpty, cloud.isLoading {
             AppLoadingState(message: AppStrings.Cloud.loading)
-        } else if let error = viewModel.errorMessage, viewModel.remoteItems.isEmpty {
-            errorState(error)
-        } else if viewModel.remoteItems.isEmpty {
-            AppEmptyState(
-                icon: AppImages.cloud,
-                title: AppStrings.Cloud.emptyTitle,
-                subtitle: AppStrings.Cloud.emptySubtitle
-            )
+        } else if cloud.remoteItems.isEmpty, let error = cloud.errorMessage {
+            message(AppImages.cloudSlash, AppStrings.Cloud.failedTitle, error, AppStrings.Cloud.retry, cloud.refresh)
+        } else if cloud.remoteItems.isEmpty {
+            message(AppImages.cloud, AppStrings.Cloud.emptyTitle, AppStrings.Cloud.emptySubtitle,
+                    library.allPdfModels.isEmpty ? nil : AppStrings.Cloud.choose, controller.chooseBackups)
         } else {
-            list
+            backups
         }
     }
 
-    private var list: some View {
-        List {
-            ForEach(viewModel.remoteItems) { item in
-                CloudBrowseRow(
-                    item: item,
-                    isImported: viewModel.isImported(item),
-                    isInFlight: viewModel.isInFlight(item),
-                    onImport: { viewModel.importItem(item) }
-                )
-                .listRowInsets(EdgeInsets(
-                    top: AppSpacing.xxs,
-                    leading: AppSpacing.listCardInset,
-                    bottom: AppSpacing.xxs,
-                    trailing: AppSpacing.listCardInset
-                ))
-                .listRowSeparator(.hidden)
-                .listRowBackground(Color.clear)
+    private func message(_ icon: String, _ title: String, _ text: String, _ button: String?, _ action: @escaping () -> Void) -> some View {
+        ScrollView {
+            AppEmptyState(icon: icon, title: title, subtitle: text, actionTitle: button, action: action)
+                .frame(maxWidth: AppSpacing.modalMaxWidth)
+                .frame(maxWidth: .infinity)
+        }
+        .defaultScrollAnchor(.center, for: .alignment)
+        .refreshable { cloud.refresh() }
+    }
+
+    private var backups: some View {
+        ScrollView {
+            VStack(spacing: AppSpacing.xl) {
+                status
+                AppSettingsSection(title: AppStrings.Cloud.backedUp) {
+                    LazyVStack(spacing: 0) {
+                        ForEach(cloud.remoteItems) { item in
+                            BackupRow(item: item, isHere: cloud.isImported(item), isWorking: cloud.isInFlight(item)) {
+                                cloud.importItem(item)
+                            }
+                            if item.id != cloud.remoteItems.last?.id { AppRowDivider() }
+                        }
+                    }
+                }
+            }
+            .frame(maxWidth: AppSpacing.contentMaxWidth)
+            .padding(.horizontal, AppSpacing.pageMargin(isPad: DeviceLayout.isPad(horizontalSizeClass, verticalSizeClass)))
+            .padding(.top, AppSpacing.xs)
+            .padding(.bottom, AppSpacing.xxxl)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .refreshable { cloud.refresh() }
+    }
+
+    private var status: some View {
+        VStack(alignment: .leading, spacing: AppSpacing.md) {
+            HStack(spacing: AppSpacing.md) {
+                Image(systemName: AppImages.cloud)
+                    .font(AppFonts.iconMedium)
+                    .foregroundColor(AppColors.accentText)
+                    .frame(width: 46, height: 46)
+                    .background(AppColors.accentSoft, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(AppStrings.Cloud.inCloud(cloud.remoteItems.count)).font(AppFonts.headline).foregroundColor(AppColors.ink)
+                    Text(AppStrings.Cloud.savedWithMarkup).font(AppFonts.subheadline).foregroundColor(AppColors.inkSecondary)
+                }
+            }
+            .accessibilityElement(children: .combine)
+            if !library.allPdfModels.isEmpty {
+                AppPrimaryButton(title: AppStrings.Cloud.choose, action: controller.chooseBackups)
             }
         }
-        .listStyle(.plain)
-        .scrollContentBackground(.hidden)
-        .refreshable { viewModel.refresh() }
-    }
-
-    private var premiumState: some View {
-        AppEmptyState(
-            icon: AppImages.cloud,
-            title: AppStrings.Cloud.premiumTitle,
-            subtitle: AppStrings.Cloud.premiumSubtitle,
-            actionTitle: AppStrings.Cloud.premiumUpgrade
-        ) {
-            showPaywall = true
-        }
-    }
-
-    private func errorState(_ message: String) -> some View {
-        VStack(spacing: AppSpacing.lg) {
-            AppEmptyState(
-                icon: AppImages.cloudSlash,
-                title: message,
-                subtitle: ""
-            )
-            AppSecondaryButton(title: AppStrings.Cloud.retry, isFullWidth: false) {
-                viewModel.refresh()
-            }
-        }
+        .padding(AppSpacing.lg)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .appGroupBackground()
     }
 }
 
-// MARK: - Row
-
-private struct CloudBrowseRow: View {
+private struct BackupRow: View {
     let item: RemotePDFItem
-    let isImported: Bool
-    let isInFlight: Bool
+    let isHere: Bool
+    let isWorking: Bool
     let onImport: () -> Void
 
-    @State private var isPressed = false
+    @Environment(\.dynamicTypeSize) private var typeSize
+    private let isPad = UIDevice.current.userInterfaceIdiom == .pad
 
-    var body: some View {
-        HStack(spacing: AppSpacing.sm) {
-            thumbnail
-
-            VStack(alignment: .leading, spacing: AppSpacing.xxs) {
-                Text(item.title)
-                    .cardTitleStyle()
-                    .lineLimit(1)
-
-                HStack(spacing: AppSpacing.xxs) {
-                    Text(AppStrings.PDFInfo.pageCount(item.pageCount))
-                        .font(AppFonts.metadata)
-                        .foregroundColor(AppColors.textSecondary)
-                    if let size = formattedSize {
-                        Text("•").foregroundColor(AppColors.textTertiary)
-                        Text(size)
-                            .font(AppFonts.metadata)
-                            .foregroundColor(AppColors.textSecondary)
-                    }
-                }
-
-                if item.hasAnnotations {
-                    Text(AppStrings.Cloud.includesAnnotations)
-                        .captionStyle()
-                }
-            }
-
-            Spacer()
-
-            trailingControl
-        }
-        .padding(AppSpacing.sm)
-        .background(
-            RoundedRectangle(cornerRadius: AppSpacing.cornerRadiusLG, style: .continuous)
-                .fill(AppColors.cardBackground)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: AppSpacing.cornerRadiusLG, style: .continuous)
-                .stroke(AppColors.separator.opacity(0.3), lineWidth: AppSpacing.borderThin)
-        )
-        .appShadowLight()
-        .scaleEffect(isPressed ? 0.98 : 1.0)
-        .animation(AppAnimations.quickSpring, value: isPressed)
-        .contentShape(Rectangle())
-        .simultaneousGesture(
-            DragGesture(minimumDistance: 0)
-                .onChanged { _ in isPressed = true }
-                .onEnded { _ in isPressed = false }
-        )
+    private var details: String {
+        var parts = [AppStrings.PDFInfo.pageCount(item.pageCount)]
+        if let bytes = item.fileSizeBytes, bytes > 0 { parts.append(bytes.formatted(.byteCount(style: .file))) }
+        return parts.joined(separator: ", ")
     }
 
-    private var thumbnail: some View {
-        ZStack {
-            if let image = item.thumbnail {
-                Image(uiImage: image)
-                    .resizable()
-                    .aspectRatio(contentMode: .fill)
+    var body: some View {
+        Group {
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: AppSpacing.xs) { text; state }.frame(maxWidth: .infinity, alignment: .leading)
             } else {
-                ZStack {
-                    LinearGradient(colors: AppColors.thumbnailGradient, startPoint: .topLeading, endPoint: .bottomTrailing)
-                    Image(systemName: AppImages.document)
-                        .font(AppFonts.iconLarge)
-                        .foregroundColor(AppColors.placeholder)
-                }
+                HStack(spacing: AppSpacing.md) { cover; text; Spacer(minLength: 0); state }
             }
         }
-        .frame(width: AppSpacing.thumbnailWidth, height: AppSpacing.thumbnailHeight)
-        .clipShape(RoundedRectangle(cornerRadius: AppSpacing.cornerRadiusMD, style: .continuous))
+        .padding(.horizontal, AppSpacing.md)
+        .padding(.vertical, AppSpacing.sm)
+    }
+
+    private var cover: some View {
+        AppColors.fill
+            .overlay {
+                if let image = item.thumbnail {
+                    Image(uiImage: image).resizable().scaledToFill()
+                } else {
+                    Image(systemName: AppImages.document).foregroundColor(AppColors.placeholder)
+                }
+            }
+            .frame(width: 44, height: 58)
+            .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+            .shadow(color: .black.opacity(0.15), radius: 3, y: 1)
+            .accessibilityHidden(true)
+    }
+
+    private var text: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(item.title).font(AppFonts.documentTitle).foregroundColor(AppColors.ink).lineLimit(2)
+            Text(details).font(AppFonts.metadata).foregroundColor(AppColors.inkSecondary)
+            if item.hasAnnotations {
+                Text(AppStrings.Cloud.includesMarkup).font(AppFonts.metadata).foregroundColor(AppColors.inkSecondary)
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
 
     @ViewBuilder
-    private var trailingControl: some View {
-        if isInFlight {
-            ProgressView()
-        } else if isImported {
-            Label(AppStrings.Cloud.imported, systemImage: AppImages.cloudDone)
-                .font(AppFonts.caption)
-                .foregroundColor(AppColors.success)
-                .labelStyle(.titleAndIcon)
+    private var state: some View {
+        if isWorking {
+            ProgressView().frame(minWidth: 60)
+        } else if isHere {
+            Text(AppStrings.Cloud.onThisDevice(isPad: isPad))
+                .font(AppFonts.footnote)
+                .foregroundColor(AppColors.inkSecondary)
+                .fixedSize()
         } else {
-            Button(action: {
+            Button {
                 AppHaptics.light()
                 onImport()
-            }) {
-                Label(AppStrings.Cloud.importAction, systemImage: AppImages.cloudDownload)
-                    .font(AppFonts.subheadline)
-                    .foregroundColor(AppColors.primary)
+            } label: {
+                Text(AppStrings.Cloud.importAction)
+                    .font(AppFonts.documentTitle)
+                    .foregroundColor(AppColors.accentText)
+                    .padding(.horizontal, AppSpacing.md)
+                    .frame(minHeight: AppSpacing.iconButtonSize)
+                    .background(AppColors.accentSoft, in: Capsule())
+                    .fixedSize()
             }
             .buttonStyle(AppPressableStyle())
+            .accessibilityLabel(AppStrings.Cloud.importLabel(item.title))
         }
-    }
-
-    private var formattedSize: String? {
-        guard let bytes = item.fileSizeBytes, bytes > 0 else { return nil }
-        return ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
     }
 }
 

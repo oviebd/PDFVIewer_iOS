@@ -23,13 +23,7 @@ struct AppEmptyState: View {
                 
                 Image(systemName: icon)
                     .font(AppFonts.iconXLarge)
-                    .foregroundStyle(
-                        LinearGradient(
-                            colors: AppColors.primaryGradient,
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    )
+                    .foregroundStyle(AppColors.accentText)
             }
             
             VStack(spacing: AppSpacing.xs) {
@@ -40,14 +34,13 @@ struct AppEmptyState: View {
                 Text(subtitle)
                     .subheadlineStyle()
                     .multilineTextAlignment(.center)
-                    .padding(.horizontal, AppSpacing.xl)
             }
             
             if let actionTitle, let action {
-                AppPrimaryButton(title: actionTitle, icon: AppImages.addCircle) {
+                AppPrimaryButton(title: actionTitle) {
                     action()
                 }
-                .padding(.horizontal, AppSpacing.xxxl)
+                .frame(maxWidth: 280)
                 .padding(.top, AppSpacing.sm)
             }
         }
@@ -74,7 +67,7 @@ struct AppLoadingState: View {
         icon: AppImages.document,
         title: AppStrings.EmptyState.title,
         subtitle: AppStrings.EmptyState.subtitle,
-        actionTitle: AppStrings.EmptyState.importButton
+        actionTitle: AppStrings.PDFList.importPDFs
     ) {}
     .background(AppColors.background)
 }

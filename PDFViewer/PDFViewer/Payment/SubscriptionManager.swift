@@ -28,6 +28,7 @@ class SubscriptionManager: ObservableObject {
     @Published var currentPlanName: String = "Free"
     @Published var subscriptionExpirationDate: Date? = nil
     @Published var subscriptionInfo: SubscriptionInfo?
+    @Published private(set) var willRenew = false
     
     var planDisplayName: String {
         return subscriptionInfo?.name ?? currentPlanName
@@ -50,6 +51,7 @@ class SubscriptionManager: ObservableObject {
         let hasPremium = entitlement?.isActive == true
         self.isPremium = hasPremium
         self.subscriptionExpirationDate = entitlement?.expirationDate
+        self.willRenew = entitlement?.willRenew == true
         
         if !hasPremium {
             self.currentPlanName = "Free"
@@ -119,27 +121,18 @@ class SubscriptionManager: ObservableObject {
     
     // MARK: - Limits
 
+    static let freePDFs = 5
+    static let freeFolders = 1
+
     var maxPDFImportsAllowed: Int {
-        return isPremium ? .max : 5
+        return isPremium ? .max : Self.freePDFs
     }
 
     var maxFoldersAllowed: Int {
-        return isPremium ? .max : 1
+        return isPremium ? .max : Self.freeFolders
     }
 
     var isExportAllowed: Bool {
-        return isPremium
-    }
-
-    var isAnnotationHistoryAllowed: Bool {
-        return isPremium
-    }
-
-    var isFavoriteAllowed: Bool {
-        return isPremium
-    }
-
-    var isGoToPageAllowed: Bool {
         return isPremium
     }
 

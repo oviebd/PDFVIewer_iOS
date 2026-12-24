@@ -8,9 +8,22 @@ import Foundation
 @MainActor
 final class SearchViewModel: ObservableObject {
     @Published var query: String = ""
-    @Published var mode: SearchMode = .smart
+    @Published var mode: SearchMode = .exact
     @Published private(set) var results: [AISearchResult] = []
+    /// What `results` belong to.
+    @Published private(set) var searchedText = ""
     @Published private(set) var state: AIFeatureState<[AISearchResult]> = .idle
+
+    /// The result opened last, marked when you come back to the list.
+    @Published var selected: UUID?
+
+    struct Request: Equatable {
+        let query: String
+        let mode: SearchMode
+    }
+
+    var request: Request { Request(query: query.trimmingCharacters(in: .whitespacesAndNewlines), mode: mode) }
+    private var finished: Request?
 
     private let documentID: String
     private let documentURL: URL?
@@ -27,7 +40,18 @@ final class SearchViewModel: ObservableObject {
         task?.cancel()
     }
 
+    /// Coming back to the same search keeps its results.
+    func searchWhenTypingStops() async {
+        guard request != finished else { return }
+        if !request.query.isEmpty {
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !Task.isCancelled else { return }
+        }
+        search()
+    }
+
     func search() {
+        finished = nil
         task?.cancel()
         guard let documentURL else { return }
 
@@ -38,6 +62,7 @@ final class SearchViewModel: ObservableObject {
             return
         }
 
+        let mode = mode
         state = mode == .smart ? .retrieving : .preparing
         task = Task {
             do {
@@ -47,13 +72,14 @@ final class SearchViewModel: ObservableObject {
                     documentURL: documentURL,
                     documentID: documentID
                 )
-                guard !Task.isCancelled else {
-                    state = .cancelled
-                    return
-                }
+                guard !Task.isCancelled else { return }
                 results = found
+                searchedText = trimmed
+                finished = Request(query: trimmed, mode: mode)
                 state = found.isEmpty ? .empty : .success(found)
             } catch {
+                // Typing on starts a new search, which has already set the state.
+                guard !Task.isCancelled else { return }
                 state = .error(AppStrings.AI.errorGeneric)
             }
         }

@@ -6,11 +6,15 @@
 //
 
 import SwiftUI
-import PDFKit
 
+/// How pages look and move. Remembered for every document.
 class PDFSettings: ObservableObject {
-    @Published var displayMode: PDFDisplayMode = .singlePageContinuous
-    @Published var displayDirection: PDFDisplayDirection = .vertical
-    @Published var autoScales: Bool = true
-   // @Published var annotationSetting : PDFSettingData = .dummyData()
+    @Published var readingMode: ReadingMode
+    /// One page at a time, instead of scrolling through them.
+    @Published var turnsPages: Bool
+
+    init(readingMode: ReadingMode = .normal, turnsPages: Bool = false) {
+        self.readingMode = readingMode
+        self.turnsPages = turnsPages
+    }
 }

@@ -99,7 +99,7 @@ enum AppFonts {
     
     /// Page progress text
     static var pageProgress: Font {
-        .system(size: 14, weight: .medium)
+        .footnote.weight(.medium).monospacedDigit()
     }
     
     /// Undo/Redo buttons
@@ -113,6 +113,16 @@ enum AppFonts {
     }
     
     // MARK: - Display Tokens
+
+    /// Screen title
+    static var screenTitle: Font {
+        .largeTitle.bold()
+    }
+
+    /// Document title under a cover or in the reader
+    static var documentTitle: Font {
+        .subheadline.weight(.semibold)
+    }
     
     /// Section header in settings and grouped screens
     static var sectionTitle: Font {
@@ -126,7 +136,7 @@ enum AppFonts {
     
     /// Metadata line (author, page count, timestamps)
     static var metadata: Font {
-        .subheadline
+        .caption
     }
     
     /// Small badge / count label
@@ -142,16 +152,6 @@ enum AppFonts {
     /// Primary button label
     static var buttonLabel: Font {
         .headline
-    }
-    
-    /// Splash screen app name
-    static var splashTitle: Font {
-        .largeTitle.weight(.bold)
-    }
-    
-    /// Splash screen logo icon
-    static var splashIcon: Font {
-        .system(size: AppSpacing.xxxl, weight: .semibold)
     }
     
     /// Large success / empty state icon
@@ -201,7 +201,6 @@ extension View {
         self
             .font(AppFonts.sectionTitle)
             .foregroundColor(AppColors.textSecondary)
-            .textCase(.uppercase)
     }
     
     /// Apply primary button label style

@@ -17,7 +17,7 @@ final class AIErrorMapperTests: XCTestCase {
         )
 
         XCTAssertEqual(AIErrorMapper.map(error), .unavailable)
-        XCTAssertTrue(AIErrorMapper.userMessage(for: error).contains("On-device AI models aren't available yet"))
+        XCTAssertEqual(AIErrorMapper.userMessage(for: error), AppStrings.AI.assetsUnavailable)
     }
 
     func testCancellationMapsToCancelled() {

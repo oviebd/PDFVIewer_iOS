@@ -13,24 +13,26 @@ class PDFViewerViewModel: ObservableObject {
     @Published var pdfData: PDFModelData
     @Published var currentPDF: URL?
     @Published var annotationViewModel: AnnotationViewModel
-    @Published var readingMode: ReadingMode = .normal
     @Published var showControls = true
-    @Published var showBrightnessControls = false
     @Published var actions: PDFKitViewActions
-    @Published var settings = PDFSettings()
-    @Published var displayBrightness: CGFloat = 100
-    @Published var pageProgressText: String = ""
-    @Published var showGoToPageDialog: Bool = false
-    @Published var showAIAssistant = false
-    @Published var activeAIRoute: AIFeatureRoute?
-    @Published var showExplainSheet = false
-    @Published var explainSelectionText = ""
-    @Published var explainPageNumber = 1
+    @Published var settings = PDFSettings(readingMode: .saved, turnsPages: UserDefaults.standard.bool(forKey: PDFViewerViewModel.turnsPagesKey))
+    /// 0...100. Dims the page below what the screen itself can do.
+    @Published var displayBrightness: CGFloat = UserDefaultsHelper.shared.savedBrightness {
+        didSet { UserDefaultsHelper.shared.savedBrightness = displayBrightness }
+    }
+    @Published private(set) var currentPage = 1
+    @Published private(set) var pageCount = 0
+    @Published private(set) var outline: [OutlineEntry] = []
+    /// The panel over the page on iPhone, or in a popover on iPad.
+    @Published var panel: ReaderPanel?
+    /// The docked Ask panel on iPad.
+    @Published var isAskDocked = false
     @Published private(set) var indexStatus: DocumentIndexStatus?
 
     private var repository: PDFRepositoryProtocol
     private var cancellables = Set<AnyCancellable>()
     private var backgroundCancellables = Set<AnyCancellable>()
+    static let turnsPagesKey = "readerTurnsPages"
     private let pageChangeSubject = PassthroughSubject<Int, Never>()
     private let indexService: DocumentIndexServiceProtocol
     private var indexingTask: Task<Void, Never>?
@@ -49,13 +51,16 @@ class PDFViewerViewModel: ObservableObject {
         self.actions = initialActions
         self.indexService = indexService
         
-        self.annotationViewModel = AnnotationViewModel(pdfData: pdfFile, currentPDF: resolvedURL, actions: initialActions, repository: repository)
+        self.annotationViewModel = AnnotationViewModel(currentPDF: resolvedURL, actions: initialActions)
         
-        readingMode = ReadingMode(rawValue: UserDefaultsHelper.shared.savedReadingMode ?? "") ?? .normal
-        displayBrightness = UserDefaultsHelper.shared.savedBrightness
-
-        initialActions.onExplainRequested = { [weak self] text, pageNumber in
-            self?.presentExplain(selectedText: text, pageNumber: pageNumber)
+        currentPage = max(1, pdfFile.lastOpenedPage)
+        pageCount = pdfFile.totalPageCount
+        annotationViewModel.onSave = { [weak self] data in
+            self?.pdfData.annotationdata = data
+            self?.saveToDB()
+        }
+        initialActions.onTap = { [weak self] in
+            self?.showControls.toggle()
         }
         if let url = currentPDF {
             repository.getSingleData(pdfKey: pdfData.key)
@@ -79,8 +84,8 @@ class PDFViewerViewModel: ObservableObject {
         }
 
         pageChangeSubject
-            .debounce(for: .seconds(5), scheduler: RunLoop.main)
-            .sink { [weak self] page in
+            .debounce(for: .seconds(1), scheduler: RunLoop.main)
+            .sink { [weak self] _ in
                 self?.saveLastOpenedPageNumberInDb()
             }
             .store(in: &cancellables)
@@ -106,9 +111,16 @@ class PDFViewerViewModel: ObservableObject {
         cancellables.removeAll()
     }
     
-    func onReadingModeChanged(readingMode: ReadingMode) {
-        UserDefaultsHelper.shared.savedReadingMode = readingMode.rawValue
-        self.readingMode = readingMode
+    func setReadingMode(_ mode: ReadingMode) {
+        UserDefaultsHelper.shared.savedReadingMode = mode.rawValue
+        settings.readingMode = mode
+        objectWillChange.send()
+    }
+
+    func setTurnsPages(_ turnsPages: Bool) {
+        UserDefaults.standard.set(turnsPages, forKey: Self.turnsPagesKey)
+        settings.turnsPages = turnsPages
+        objectWillChange.send()
     }
 
     private static let zoomStep: CGFloat = 1.25
@@ -121,17 +133,9 @@ class PDFViewerViewModel: ObservableObject {
         actions.zoom(by: 1 / Self.zoomStep)
     }
 
-    func getBrightnessOpacity() -> CGFloat {
-        let brightnessPercentage: CGFloat = displayBrightness / 100
-        let brightness = 1.0  - brightnessPercentage
-        UserDefaultsHelper.shared.savedBrightness = displayBrightness
-        return brightness
-    }
-
-    func preparePageProgressText() {
-        let currentPage = actions.getCurrentPageNumber() ?? 0
-        let totalPageCount = actions.getTotalPageNumber() ?? 0
-        pageProgressText = "\(currentPage)/\(totalPageCount)"
+    /// Never fully black, or there would be no way back.
+    var dimming: Double {
+        min(0.8, 1 - displayBrightness / 100)
     }
 }
 
@@ -170,9 +174,14 @@ extension PDFViewerViewModel {
    
     func startTrackingProgress() {
         
-        actions.onPageChanged = { [weak self] _ in
-            self?.preparePageProgressText()
-            self?.saveLastOpenedPageNumberInDb()
+        actions.onPageChanged = { [weak self] page in
+            // PDFKit may report a page in the middle of a view update.
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.currentPage = page
+                self.pageCount = self.actions.getTotalPageNumber() ?? self.pageCount
+                self.pageChangeSubject.send(page)
+            }
         }
     }
 
@@ -184,12 +193,19 @@ extension PDFViewerViewModel {
         actions.goPage(pageNumber: page)
     }
 
-    func getTotalPages() -> Int {
-        return actions.getTotalPageNumber() ?? 0
+    /// Reads the table of contents, which can take a moment in a large book.
+    func loadOutline() async {
+        guard outline.isEmpty, let url = currentPDF else { return }
+        outline = await Task.detached(priority: .userInitiated) { OutlineEntry.read(from: url) }.value
     }
 
-    func currentPageNumber() -> Int {
-        actions.getCurrentPageNumber() ?? pdfData.lastOpenedPage
+    var positionText: String {
+        AppStrings.Viewer.position(currentPage, of: max(pageCount, currentPage))
+    }
+
+    /// The chapter or section a page belongs to.
+    func section(forPage page: Int) -> OutlineEntry? {
+        outline.last { $0.page <= page }
     }
 
     func currentSelectedText() -> String? {
@@ -202,32 +218,58 @@ extension PDFViewerViewModel {
         indexingTask = indexService.startIndexing(
             url: url,
             documentID: pdfData.key,
-            priorityPage: currentPageNumber()
+            priorityPage: currentPage
         ) { [weak self] status in
             self?.indexStatus = status
         }
     }
 
-    func presentExplain(selectedText: String, pageNumber: Int) {
-        explainSelectionText = selectedText
-        explainPageNumber = pageNumber
-        showExplainSheet = true
+    func open(_ result: AISearchResult) {
+        actions.navigateToSearchResult(pageNumber: result.pageNumber, highlightText: result.highlightText,
+                                       occurrence: result.occurrence)
     }
+}
 
-    func openAIRoute(_ route: AIFeatureRoute) {
-        showAIAssistant = false
-        activeAIRoute = route
-    }
+/// What can open over the page.
+enum ReaderPanel: String, Identifiable {
+    case contents, goToPage, search, appearance, ask
 
-    func navigateToPage(_ page: Int, highlightText: String? = nil) {
-        if let highlightText {
-            actions.navigateToSearchResult(pageNumber: page, highlightText: highlightText)
-        } else {
-            jumpToPage(page)
+    var id: String { rawValue }
+}
+
+/// One line of the table of contents.
+struct OutlineEntry: Identifiable, Equatable {
+    let id: Int
+    let title: String
+    let page: Int
+    let depth: Int
+    /// The top-level entry this one is under, or itself.
+    let chapter: Int
+
+    static func read(from url: URL) -> [OutlineEntry] {
+        guard let document = PDFDocument(url: url), let root = document.outlineRoot else { return [] }
+        var entries: [OutlineEntry] = []
+
+        func add(_ item: PDFOutline, depth: Int, chapter: Int?) {
+            // Some files nest endlessly or list thousands of figures.
+            guard depth < 8, entries.count < 5000 else { return }
+            var chapter = chapter
+            if let title = item.label?.trimmingCharacters(in: .whitespacesAndNewlines), !title.isEmpty,
+               let page = (item.destination ?? (item.action as? PDFActionGoTo)?.destination)?.page {
+                let index = document.index(for: page)
+                if index != NSNotFound {
+                    let id = entries.count
+                    chapter = chapter ?? id
+                    entries.append(OutlineEntry(id: id, title: title, page: index + 1, depth: depth, chapter: chapter!))
+                }
+            }
+            for index in 0 ..< item.numberOfChildren {
+                item.child(at: index).map { add($0, depth: depth + 1, chapter: chapter) }
+            }
         }
-    }
-
-    func dismissAIRoute() {
-        activeAIRoute = nil
+        for index in 0 ..< root.numberOfChildren {
+            root.child(at: index).map { add($0, depth: 0, chapter: nil) }
+        }
+        return entries
     }
 }

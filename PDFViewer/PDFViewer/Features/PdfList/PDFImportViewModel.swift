@@ -21,18 +21,17 @@ enum ImportStatus: Equatable {
         case .pending: return "circle"
         case .importing: return "arrow.down.circle.fill"
         case .success: return "checkmark.circle.fill"
-        case .failed: return "xmark.circle.fill"
-        case .duplicate: return "exclamationmark.triangle.fill"
+        case .failed: return "exclamationmark.triangle.fill"
+        case .duplicate: return "minus.circle.fill"
         }
     }
     
     var iconColor: Color {
         switch self {
         case .pending: return AppColors.inactive
-        case .importing: return AppColors.primary
-        case .success: return AppColors.success
-        case .failed: return AppColors.error
-        case .duplicate: return AppColors.warning
+        case .importing: return AppColors.accentText
+        case .success: return AppColors.accentText
+        case .failed, .duplicate: return AppColors.warning
         }
     }
 }
@@ -42,6 +41,8 @@ struct ImportItem: Identifiable {
     var fileName: String
     let bookmarkData: BookmarkDataClass
     var status: ImportStatus = .pending
+    /// Set once the file has been read, for its cover.
+    var pdf: PDFModelData?
 }
 
 final class PDFImportViewModel: ObservableObject {
@@ -73,6 +74,10 @@ final class PDFImportViewModel: ObservableObject {
         importItems.filter { $0.status == .success }.count
     }
     
+    var finishedCount: Int {
+        importItems.filter { $0.status != .pending && $0.status != .importing }.count
+    }
+
     var totalCount: Int {
         importItems.count
     }
@@ -80,19 +85,27 @@ final class PDFImportViewModel: ObservableObject {
     init(bookmarkDatas: [BookmarkDataClass], repository: PDFRepositoryProtocol, existingKeys: Set<String>) {
         self.repository = repository
         self.existingKeys = existingKeys
-        self.importItems = bookmarkDatas.map { data in
-            // Initial placeholder, name will be resolved during sequential import
-            return ImportItem(fileName: "Pending...", bookmarkData: data)
-        }
+        self.importItems = bookmarkDatas.map { ImportItem(fileName: AppStrings.Import.waiting, bookmarkData: $0) }
     }
     
     func startImport() {
         guard !isImporting && !isCompleted else { return }
         isImporting = true
-        
+        resolveFileNames()
         importNext(index: 0)
     }
     
+    /// So the sheet can name the files that are still waiting.
+    private func resolveFileNames() {
+        let bookmarks = importItems.map(\.bookmarkData.data)
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            for (index, data) in bookmarks.enumerated() {
+                guard let self, let name = self.resolveFileNameSafely(from: data) else { continue }
+                DispatchQueue.main.async { self.importItems[index].fileName = name }
+            }
+        }
+    }
+
     private func importNext(index: Int) {
         guard index < importItems.count else {
             DispatchQueue.main.async { [weak self] in
@@ -122,7 +135,6 @@ final class PDFImportViewModel: ObservableObject {
             
             // 2. Check for duplicate
             if self.existingKeys.contains(item.bookmarkData.key) {
-                print("Skipping duplicate: \(item.bookmarkData.key)")
                 DispatchQueue.main.async {
                     self.updateStatus(index: index, status: .duplicate)
                     self.importNextWithDelay(index: index + 1)
@@ -137,13 +149,15 @@ final class PDFImportViewModel: ObservableObject {
                 annotationdata: nil,
                 isFavorite: false,
                 lastOpenedPage: 0,
-                lastOpenTime: nil
+                lastOpenTime: nil,
+                readsFile: true
             )
             
             // 4. Save to repository
             DispatchQueue.main.async {
                 if self.isCancelled { return }
-                guard model.urlPath != nil else {
+                if model.isReadable { self.importItems[index].pdf = model }
+                guard model.isReadable else {
                     self.updateStatus(index: index, status: .failed(AppStrings.Import.unreadable))
                     self.importNextWithDelay(index: index + 1)
                     return
@@ -162,7 +176,7 @@ final class PDFImportViewModel: ObservableObject {
                             // This save was already running when the user cancelled.
                             if self?.isCancelled == true { self?.onCompletion?([model]) }
                         } else {
-                            self?.updateStatus(index: index, status: .failed("Database insertion failed"))
+                            self?.updateStatus(index: index, status: .failed(AppStrings.Import.notSaved))
                         }
                         self?.importNextWithDelay(index: index + 1)
                     })

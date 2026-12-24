@@ -7,161 +7,142 @@
 
 import SwiftUI
 
+/// Shows each file as it is added, with its cover once it has been read.
 struct PDFImportView: View {
     @StateObject var viewModel: PDFImportViewModel
-    @Environment(\.dismiss) var dismiss
-    
+    @Environment(\.dismiss) private var dismiss
+
+    private var isFinished: Bool { viewModel.isCompleted || viewModel.isCancelled }
+
+    private var subtitle: String? {
+        if viewModel.isCancelled { return AppStrings.Import.stopped }
+        if !viewModel.isCompleted {
+            return AppStrings.Import.progress(added: viewModel.successCount,
+                                              remaining: viewModel.totalCount - viewModel.finishedCount)
+        }
+        let skipped = viewModel.totalCount - viewModel.successCount
+        return skipped == 0 ? nil : AppStrings.Import.skipped(skipped)
+    }
+
     var body: some View {
-        NavigationStack {
-            VStack(spacing: 0) {
-                statusHeader
-                
-                Divider()
-                
-                List(viewModel.importItems) { item in
-                    HStack(spacing: AppSpacing.sm) {
-                        ZStack {
-                            RoundedRectangle(cornerRadius: AppSpacing.cornerRadiusSM, style: .continuous)
-                                .fill(AppColors.brandSurface)
-                                .frame(width: AppSpacing.colorIndicatorMedium, height: AppSpacing.colorIndicatorMedium)
-                            
-                            Image(systemName: AppImages.document)
-                                .foregroundColor(AppColors.primary.opacity(0.85))
-                        }
-                        
-                        VStack(alignment: .leading, spacing: AppSpacing.xxs) {
-                            Text(item.fileName)
-                                .font(AppFonts.body.weight(.medium))
-                                .lineLimit(1)
-                            
-                            statusLabel(for: item)
-                        }
-                        
-                        Spacer()
-                        
-                        if item.status == .importing {
-                            ProgressView()
-                        } else {
-                            Image(systemName: item.status.iconName)
-                                .foregroundColor(item.status.iconColor)
-                                .font(AppFonts.title2)
+        VStack(spacing: 0) {
+            header
+                .padding(.horizontal, AppSpacing.lg)
+                .padding(.top, AppSpacing.xl)
+                .padding(.bottom, AppSpacing.md)
+
+            ScrollView {
+                LazyVStack(spacing: 0) {
+                    ForEach(viewModel.importItems) { item in
+                        ImportRow(item: item, isStopped: viewModel.isCancelled)
+                        if item.id != viewModel.importItems.last?.id {
+                            Divider().padding(.leading, 74)
                         }
                     }
-                    .padding(.vertical, AppSpacing.xxs)
-                    .listRowSeparator(.visible)
                 }
-                .listStyle(.plain)
+                .background(AppColors.surface, in: RoundedRectangle(cornerRadius: AppSpacing.radiusGroup, style: .continuous))
+                .padding(.horizontal, AppSpacing.lg)
+                .padding(.bottom, AppSpacing.lg)
             }
-            .appScreenBackground()
-            .navigationTitle(AppStrings.Import.title)
-            .navigationBarTitleDisplayMode(.inline)
-            .solidNavigationChrome()
-            .toolbar {
-                ToolbarItem(placement: .navigationBarLeading) {
-                    if viewModel.isImporting {
-                        Button(AppStrings.Navigation.cancel) {
-                            viewModel.cancelImport()
-                        }
-                        .foregroundColor(AppColors.error)
+        }
+        .background(AppColors.ground.ignoresSafeArea())
+        .presentationDetents([.medium, .large])
+        .interactiveDismissDisabled(viewModel.isImporting)
+        .onAppear(perform: viewModel.startImport)
+        .onChange(of: viewModel.isCompleted) {
+            // Nothing to report: get out of the way.
+            guard viewModel.successCount == viewModel.totalCount else { return }
+            AppHaptics.success()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) { dismiss() }
+        }
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: AppSpacing.md) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(isFinished ? AppStrings.Import.finishedTitle(viewModel.successCount)
+                                    : AppStrings.Import.title(viewModel.totalCount))
+                        .font(.title2.bold())
+                        .foregroundColor(AppColors.ink)
+                        .accessibilityAddTraits(.isHeader)
+                    if let subtitle {
+                        Text(subtitle)
+                            .font(AppFonts.subheadline)
+                            .foregroundColor(AppColors.inkSecondary)
                     }
                 }
-                
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    if viewModel.isCompleted || viewModel.isCancelled {
-                        Button(AppStrings.Navigation.done) {
-                            dismiss()
-                        }
-                        .fontWeight(.bold)
-                    }
+                Spacer()
+                Button {
+                    isFinished ? dismiss() : viewModel.cancelImport()
+                } label: {
+                    Text(isFinished ? AppStrings.Navigation.done : AppStrings.Navigation.cancel)
+                        .font(AppFonts.documentTitle)
+                        .foregroundColor(AppColors.accentText)
+                        .frame(minWidth: AppSpacing.iconButtonSize, minHeight: AppSpacing.iconButtonSize, alignment: .topTrailing)
+                        .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
             }
-            .onAppear {
-                viewModel.startImport()
+
+            if !isFinished {
+                ProgressView(value: Double(viewModel.finishedCount), total: Double(max(1, viewModel.totalCount)))
+                    .tint(AppColors.accentText)
+                    .animation(AppAnimations.smoothSpring, value: viewModel.finishedCount)
             }
         }
     }
-    
-    @ViewBuilder
-    private var statusHeader: some View {
-        if viewModel.isImporting {
-            importingHeader
-        } else if viewModel.isCompleted {
-            completedHeader(icon: AppImages.checkCircle, color: AppColors.success,
-                            title: AppStrings.Import.complete,
-                            subtitle: AppStrings.Import.completeSummary(viewModel.successCount, viewModel.totalCount))
-        } else if viewModel.isCancelled {
-            completedHeader(icon: "xmark.circle.fill", color: AppColors.warning,
-                            title: AppStrings.Import.cancelled,
-                            subtitle: AppStrings.Import.cancelledSummary(viewModel.successCount))
+}
+
+private struct ImportRow: View {
+    let item: ImportItem
+    let isStopped: Bool
+
+    private var detail: String {
+        switch item.status {
+        case .pending: return isStopped ? AppStrings.Import.notAdded : AppStrings.Import.waiting
+        case .importing: return AppStrings.Import.adding
+        case .success: return item.pdf.map { AppStrings.PDFInfo.pageCount($0.totalPageCount) } ?? AppStrings.Import.success
+        case .failed(let reason): return reason
+        case .duplicate: return AppStrings.Import.alreadyInLibrary
         }
     }
-    
-    private var importingHeader: some View {
-        VStack(spacing: AppSpacing.md) {
-            ZStack {
-                Circle()
-                    .stroke(AppColors.primary.opacity(0.15), lineWidth: AppSpacing.xs)
-                    .frame(width: 80, height: 80)
-                
+
+    var body: some View {
+        HStack(spacing: AppSpacing.md) {
+            Group {
+                if let pdf = item.pdf {
+                    CoverView(pdf: pdf)
+                } else {
+                    RoundedRectangle(cornerRadius: AppSpacing.radiusCover, style: .continuous)
+                        .fill(AppColors.fill)
+                        .aspectRatio(AppSpacing.coverAspectRatio, contentMode: .fit)
+                }
+            }
+            .frame(width: 42)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(item.pdf?.displayTitle ?? item.fileName)
+                    .font(AppFonts.documentTitle)
+                    .foregroundColor(AppColors.ink)
+                    .lineLimit(1)
+                Text(detail)
+                    .font(AppFonts.metadata)
+                    .foregroundColor(AppColors.inkSecondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            if item.status == .importing, !isStopped {
                 ProgressView()
-                    .scaleEffect(1.5)
-            }
-            
-            VStack(spacing: AppSpacing.xxs) {
-                Text(viewModel.currentlyImportingItem?.fileName ?? AppStrings.Import.importing)
-                    .font(AppFonts.headline)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, AppSpacing.md)
-                
-                Text(AppStrings.Import.progressCompleted(viewModel.successCount, viewModel.totalCount))
-                    .subheadlineStyle()
+            } else {
+                Image(systemName: item.status.iconName)
+                    .font(AppFonts.iconLarge)
+                    .foregroundColor(item.status.iconColor)
+                    .accessibilityHidden(true)
             }
         }
-        .padding(.vertical, AppSpacing.xxl)
-        .frame(maxWidth: .infinity)
-        .background(AppColors.surfaceLight)
-    }
-    
-    private func completedHeader(icon: String, color: Color, title: String, subtitle: String) -> some View {
-        VStack(spacing: AppSpacing.sm) {
-            Image(systemName: icon)
-                .font(AppFonts.stateIconLarge)
-                .foregroundColor(color)
-                .appShadowLight()
-            
-            VStack(spacing: AppSpacing.xxs) {
-                Text(title)
-                    .font(AppFonts.title2.bold())
-                    .foregroundColor(AppColors.textPrimary)
-                
-                Text(subtitle)
-                    .subheadlineStyle()
-            }
-        }
-        .padding(.vertical, AppSpacing.xxl)
-        .frame(maxWidth: .infinity)
-        .background(AppColors.surfaceLight)
-        .transition(AppAnimations.fadeScale)
-    }
-    
-    @ViewBuilder
-    private func statusLabel(for item: ImportItem) -> some View {
-        if case let .failed(error) = item.status {
-            Text(error)
-                .font(AppFonts.caption)
-                .foregroundColor(AppColors.error)
-        } else if item.status == .duplicate {
-            Text(AppStrings.Import.alreadyInLibrary)
-                .font(AppFonts.caption)
-                .foregroundColor(AppColors.warning)
-        } else if item.status == .pending {
-            Text(AppStrings.Import.waiting)
-                .font(AppFonts.caption)
-                .foregroundColor(AppColors.textSecondary)
-        } else if item.status == .success {
-            Text(AppStrings.Import.success)
-                .font(AppFonts.caption)
-                .foregroundColor(AppColors.success)
-        }
+        .padding(.horizontal, AppSpacing.md)
+        .padding(.vertical, AppSpacing.sm)
+        .accessibilityElement(children: .combine)
     }
 }

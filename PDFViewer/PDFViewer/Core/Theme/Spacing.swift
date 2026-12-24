@@ -10,6 +10,9 @@ import SwiftUI
 /// App-wide spacing, sizing, and dimension constants.
 /// Use these instead of hardcoded numeric values.
 enum AppSpacing {
+    /// From the screen edge to the content, in line with the title above it.
+    static func pageMargin(isPad: Bool) -> CGFloat { isPad ? 32 : 16 }
+
     
     // MARK: - Spacing Scale
     
@@ -37,6 +40,20 @@ enum AppSpacing {
     /// 40pt - Huge spacing
     static let xxxl: CGFloat = 40
     
+    // MARK: - Shape Tokens
+
+    /// Document covers
+    static let radiusCover: CGFloat = 6
+
+    /// Grouped rows
+    static let radiusGroup: CGFloat = 22
+
+    /// Feature cards
+    static let radiusFeature: CGFloat = 26
+
+    /// Covers are 4 wide by 5 tall, whatever the page size
+    static let coverAspectRatio: CGFloat = 4 / 5
+
     // MARK: - Corner Radii
     
     /// 4pt - Extra small corner radius
@@ -51,8 +68,8 @@ enum AppSpacing {
     /// 16pt - Large corner radius
     static let cornerRadiusLG: CGFloat = 16
 
-    /// 20pt - Extra large corner radius (cards, settings surfaces)
-    static let cornerRadiusXL: CGFloat = 20
+    /// Extra large corner radius (cards, settings surfaces)
+    static let cornerRadiusXL: CGFloat = radiusGroup
 
     /// Primary action button height
     static let buttonHeight: CGFloat = 48
@@ -78,19 +95,21 @@ enum AppSpacing {
     // MARK: - Component Sizes
     
     /// PDF thumbnail width
-    static let thumbnailWidth: CGFloat = 55
+    static let thumbnailWidth: CGFloat = 56
     
     /// PDF thumbnail height
-    static let thumbnailHeight: CGFloat = 75
+    static let thumbnailHeight: CGFloat = thumbnailWidth / coverAspectRatio
     
     /// Splash screen logo mark
-    static let splashLogoSize: CGFloat = 88
     
     /// Floating action button size
     static let fabSize: CGFloat = 60
     
     /// Toolbar height
     static let toolbarHeight: CGFloat = 56
+
+    /// Floating search fields and round buttons
+    static let barHeight: CGFloat = 50
     
     /// Color indicator size (small)
     static let colorIndicatorSmall: CGFloat = 25

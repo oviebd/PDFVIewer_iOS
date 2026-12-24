@@ -1,131 +1,88 @@
+//
+//  SettingsThemePicker.swift
+//  PDFViewer
+//
+//  System, Light and Dark, each shown as a small screen.
+//
+
 import SwiftUI
 
 struct SettingsThemePicker: View {
     @Binding var selection: ThemePreference
 
     var body: some View {
-        VStack(alignment: .leading, spacing: AppSpacing.md) {
-            Text(AppStrings.Settings.theme)
-                .font(AppFonts.subheadline.weight(.semibold))
-                .foregroundColor(AppColors.textPrimary)
-            
-            HStack(spacing: AppSpacing.sm) {
-                ForEach(ThemePreference.allCases) { preference in
-                    ThemeOptionCard(
-                        preference: preference,
-                        isSelected: selection == preference
-                    ) {
-                        withAnimation(AppAnimations.smoothSpring) {
-                            AppHaptics.selection()
-                            selection = preference
-                        }
+        HStack(alignment: .top, spacing: AppSpacing.sm) {
+            ForEach(ThemePreference.allCases) { preference in
+                let isSelected = selection == preference
+                Button {
+                    AppHaptics.selection()
+                    selection = preference
+                } label: {
+                    VStack(spacing: AppSpacing.xs) {
+                        ThemePreview(preference: preference)
+                            .frame(height: 68)
+                            .clipShape(shape)
+                            .overlay(shape.stroke(isSelected ? AppColors.accentText : AppColors.separator, lineWidth: isSelected ? 2.5 : 1))
+                        Text(preference.displayName)
+                            .font(AppFonts.footnote)
+                            .fontWeight(isSelected ? .semibold : nil)
+                            .foregroundColor(AppColors.ink)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
                     }
+                    .frame(maxWidth: .infinity)
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(AppPressableStyle())
+                .accessibilityElement()
+                .accessibilityLabel(preference.displayName)
+                .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
             }
         }
     }
+
+    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 14, style: .continuous) }
 }
 
-private struct ThemeOptionCard: View {
-    let preference: ThemePreference
-    let isSelected: Bool
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            VStack(spacing: AppSpacing.sm) {
-                ZStack(alignment: .topTrailing) {
-                    ThemePreviewChip(preference: preference)
-                    
-                    if isSelected {
-                        Image(systemName: AppImages.checkCircle)
-                            .font(AppFonts.caption)
-                            .foregroundColor(AppColors.primary)
-                            .padding(AppSpacing.xxs)
-                            .background(AppColors.surface, in: Circle())
-                            .offset(x: AppSpacing.xxs, y: -AppSpacing.xxs)
-                    }
-                }
-                
-                VStack(spacing: AppSpacing.xxs) {
-                    Image(systemName: preference.iconName)
-                        .font(AppFonts.caption)
-                    Text(preference.displayName)
-                        .font(AppFonts.captionBold)
-                        .lineLimit(1)
-                }
-                .foregroundColor(isSelected ? AppColors.primary : AppColors.textPrimary)
-            }
-            .padding(AppSpacing.sm)
-            .frame(maxWidth: .infinity)
-            .background(
-                RoundedRectangle(cornerRadius: AppSpacing.cornerRadiusLG, style: .continuous)
-                    .fill(isSelected ? AppColors.brandSurface : AppColors.surfaceSecondary)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: AppSpacing.cornerRadiusLG, style: .continuous)
-                    .stroke(
-                        isSelected ? AppColors.primary : Color.clear,
-                        lineWidth: isSelected ? AppSpacing.borderThick : 0
-                    )
-            )
-            .scaleEffect(isSelected ? 1.02 : 1.0)
-        }
-        .buttonStyle(AppPressableStyle())
-        .animation(AppAnimations.smoothSpring, value: isSelected)
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
-        .accessibilityLabel(preference.displayName)
-    }
-}
-
-private struct ThemePreviewChip: View {
+private struct ThemePreview: View {
     let preference: ThemePreference
 
     var body: some View {
-        Group {
-            if preference == .system {
-                HStack(spacing: 0) {
-                    previewContent
-                        .frame(maxWidth: .infinity)
-                        .environment(\.colorScheme, .light)
-                    previewContent
-                        .frame(maxWidth: .infinity)
-                        .environment(\.colorScheme, .dark)
+        switch preference {
+        case .light: screen(.light)
+        case .dark: screen(.dark)
+        case .system:
+            screen(.light).overlay {
+                screen(.dark).mask {
+                    HStack(spacing: 0) { Color.clear; Color.black }
                 }
-            } else {
-                previewContent
-                    .environment(\.colorScheme, preference.previewColorScheme ?? .light)
             }
         }
-        .frame(height: AppSpacing.xxxl + AppSpacing.xs)
-        .clipShape(RoundedRectangle(cornerRadius: AppSpacing.cornerRadiusSM, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: AppSpacing.cornerRadiusSM, style: .continuous)
-                .stroke(AppColors.separator.opacity(0.5), lineWidth: AppSpacing.borderThin)
-        )
     }
 
-    private var previewContent: some View {
-        ZStack(alignment: .topLeading) {
-            AppColors.background
-            VStack(alignment: .leading, spacing: AppSpacing.xxs) {
-                Capsule()
-                    .fill(AppColors.surface)
-                    .frame(height: AppSpacing.xs)
-                Capsule()
-                    .fill(AppColors.primary)
-                    .frame(width: AppSpacing.xxl, height: AppSpacing.xxs)
-                Capsule()
-                    .fill(AppColors.surfaceSecondary)
-                    .frame(width: AppSpacing.lg, height: AppSpacing.xxs)
+    private func screen(_ scheme: ColorScheme) -> some View {
+        AppColors.ground
+            .overlay(alignment: .leading) {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach([0.62, 0.8, 0.45], id: \.self) { width in
+                        Capsule()
+                            .fill(AppColors.inkSecondary.opacity(0.55))
+                            .frame(height: 6)
+                            .containerRelativeWidth(width)
+                    }
+                }
+                .padding(.horizontal, 14)
             }
-            .padding(AppSpacing.xs)
-        }
+            .environment(\.colorScheme, scheme)
+    }
+}
+
+private extension View {
+    func containerRelativeWidth(_ fraction: CGFloat) -> some View {
+        frame(maxWidth: .infinity, alignment: .leading).scaleEffect(x: fraction, anchor: .leading)
     }
 }
 
 #Preview {
-    SettingsThemePicker(selection: .constant(.system))
-        .padding()
-        .background(AppColors.background)
+    SettingsThemePicker(selection: .constant(.system)).padding().background(AppColors.surface)
 }

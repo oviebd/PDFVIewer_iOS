@@ -17,19 +17,58 @@ enum PDFListSelection: Equatable, Hashable {
     
     var title: String {
         switch self {
-        case .all: return "All"
-        case .favorite: return "Favorite"
-        case .recent: return "Recent"
+        case .all: return AppStrings.PDFList.allDocuments
+        case .favorite: return AppStrings.Filters.favorites
+        case .recent: return AppStrings.Filters.recent
         case .folder(let folder): return folder.title
         }
     }
     
+    var searchPrompt: String {
+        if case .folder(let folder) = self { AppStrings.Folders.search(folder.title) } else { AppStrings.PDFList.searchPrompt }
+    }
+
+    var isFolder: Bool {
+        if case .folder = self { true } else { false }
+    }
+
     var iconName: String {
         switch self {
-        case .all: return "tray.full.fill"
-        case .favorite: return "heart.fill"
-        case .recent: return "clock.fill"
-        case .folder: return "folder.fill"
+        case .all: return AppImages.library
+        case .favorite: return AppImages.heart
+        case .recent: return AppImages.clock
+        case .folder: return AppImages.folder
+        }
+    }
+}
+
+enum LibrarySortOrder: String, CaseIterable, Identifiable {
+    case lastOpened
+    case title
+    case dateAdded
+
+    static let storageKey = "librarySortOrder"
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .lastOpened: return AppStrings.PDFList.sortLastOpened
+        case .title: return AppStrings.PDFList.sortTitle
+        case .dateAdded: return AppStrings.PDFList.sortDateAdded
+        }
+    }
+
+    /// Expects documents in the order they were added.
+    func sorted(_ models: [PDFModelData]) -> [PDFModelData] {
+        let newestFirst = Array(models.reversed())
+        switch self {
+        case .lastOpened:
+            return newestFirst.sorted { $0.lastOpenTime ?? .distantPast > $1.lastOpenTime ?? .distantPast }
+        case .title:
+            return newestFirst.sorted { $0.displayTitle.localizedStandardCompare($1.displayTitle) == .orderedAscending }
+        case .dateAdded:
+            return newestFirst
         }
     }
 }
@@ -37,6 +76,7 @@ enum PDFListSelection: Equatable, Hashable {
 final class PDFListViewModel: ObservableObject {
     
     @Published var currentSelection: PDFListSelection = .all
+    /// Every document, in the order they were added.
     @Published var allPdfModels: [PDFModelData] = []
     @Published var visiblePdfModels: [PDFModelData] = []
     @Published var folders: [FolderModelData] = []
@@ -44,6 +84,15 @@ final class PDFListViewModel: ObservableObject {
     @Published var importViewModel: PDFImportViewModel?
     @Published var isShowingImportProgress = false
     @Published var searchText: String = ""
+
+    @Published var sortOrder = LibrarySortOrder(
+        rawValue: UserDefaults.standard.string(forKey: LibrarySortOrder.storageKey) ?? ""
+    ) ?? .lastOpened {
+        didSet {
+            UserDefaults.standard.set(sortOrder.rawValue, forKey: LibrarySortOrder.storageKey)
+            applySelection()
+        }
+    }
 
     @Published var isMultiSelectMode: Bool = false
     @Published var selectedPDFKeys: Set<String> = []
@@ -87,7 +136,7 @@ final class PDFListViewModel: ObservableObject {
             .receive(on: DispatchQueue.main)
             .sink(receiveCompletion: { _ in }, receiveValue: { [weak self] folders in
                 guard let self else { return }
-                self.folders = folders
+                self.folders = folders.sorted { $0.createdAt < $1.createdAt }
                 // Reloading creates new folder objects; keep the open folder pointing at the fresh one.
                 if case .folder(let selected) = self.currentSelection,
                    let reloaded = folders.first(where: { $0.id == selected.id }) {
@@ -98,8 +147,16 @@ final class PDFListViewModel: ObservableObject {
             .store(in: &cancellables)
     }
 
-    func createFolder(title: String) {
-        let newFolder = FolderModelData(title: title)
+    /// What is in a folder, without documents that are gone.
+    func documents(in folder: FolderModelData) -> [PDFModelData] {
+        let keys = Set(folder.pdfIds)
+        return allPdfModels.filter { keys.contains($0.key) }
+    }
+
+    func createFolder(title: String, containing pdfs: [PDFModelData] = []) {
+        pdfs.forEach(takeOutOfFolders)
+        let newFolder = FolderModelData(title: title, pdfIds: pdfs.map(\.key))
+        if !pdfs.isEmpty { showToast(AppStrings.Folders.moved(pdfs, to: newFolder)) }
         repository.insertFolders(folders: [newFolder])
             .receive(on: DispatchQueue.main)
             .sink(receiveCompletion: { _ in }, receiveValue: { [weak self] success in
@@ -153,15 +210,7 @@ final class PDFListViewModel: ObservableObject {
 
     func movePDFs(_ pdfs: [PDFModelData], to folder: FolderModelData?) {
         for pdf in pdfs {
-            // Remove from current folder if any
-            for f in folders {
-                if let index = f.pdfIds.firstIndex(of: pdf.key) {
-                    var updatedPdfIds = f.pdfIds
-                    updatedPdfIds.remove(at: index)
-                    f.pdfIds = updatedPdfIds
-                    updateFolder(f)
-                }
-            }
+            takeOutOfFolders(pdf)
 
             // Add to new folder
             if let targetFolder = folder {
@@ -177,13 +226,20 @@ final class PDFListViewModel: ObservableObject {
         // Immediate list update
         applySelection()
         
-        // Confirmation Toast
-        let folderName = folder?.title ?? "No Folder"
-        let count = pdfs.count
-        toastMessage = count == 1 ? "Moved '\(pdfs[0].title ?? "PDF")' to \(folderName)" : "Moved \(count) items to \(folderName)"
-        
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
-            self.toastMessage = nil
+        showToast(AppStrings.Folders.moved(pdfs, to: folder))
+    }
+
+    private func takeOutOfFolders(_ pdf: PDFModelData) {
+        for folder in folders where folder.pdfIds.contains(pdf.key) {
+            folder.pdfIds.removeAll { $0 == pdf.key }
+            updateFolder(folder)
+        }
+    }
+
+    private func showToast(_ message: String) {
+        toastMessage = message
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak self] in
+            if self?.toastMessage == message { self?.toastMessage = nil }
         }
     }
 
@@ -215,7 +271,7 @@ final class PDFListViewModel: ObservableObject {
         return repository.retrieve()
             .receive(on: DispatchQueue.main)
             .handleEvents(receiveOutput: { [weak self] models in
-                self?.allPdfModels = models.sorted(by: { $0.lastOpenTime ?? .distantPast > $1.lastOpenTime ?? .distantPast })
+                self?.allPdfModels = models
                 self?.applySelection()
                 self?.isLoaded = true
                 self?.refreshCloudBadges()
@@ -261,7 +317,11 @@ final class PDFListViewModel: ObservableObject {
                 guard let self = self else { return }
                 // Keep the objects already on screen: an open viewer shares them with this list.
                 let current = Dictionary(self.allPdfModels.map { ($0.key, $0) }, uniquingKeysWith: { first, _ in first })
-                self.allPdfModels = models.map { current[$0.key] ?? $0 }.sorted(by: { $0.lastOpenTime ?? .distantPast > $1.lastOpenTime ?? .distantPast })
+                self.allPdfModels = models.map { model in
+                    // A document that was pointed at a new file is a new object.
+                    guard let shown = current[model.key], shown.cacheID == model.cacheID else { return model }
+                    return shown
+                }
                 self.applySelection()
                 self.refreshCloudBadges()
             })
@@ -322,17 +382,14 @@ final class PDFListViewModel: ObservableObject {
         self.isShowingImportProgress = true
     }
 
-    func deletePdf(indexSet: IndexSet) {
-        let pdfsToDelete = indexSet.map { visiblePdfModels[$0] }
-        deletePdfs(pdfsToDelete)
-    }
-
     func deletePdfs(_ pdfs: [PDFModelData]) {
         for pdf in pdfs {
             repository.delete(pdfKey: pdf.key)
                 .receive(on: DispatchQueue.main)
                 .sink(receiveCompletion: { _ in }, receiveValue: { [weak self] isSuccess in
                     if isSuccess {
+                        ThumbnailStore.shared.remove(pdf.cacheID)
+                        DroppedPDFs.removeCopy(of: pdf)
                         self?.visiblePdfModels.removeAll { $0.key == pdf.key }
                         self?.allPdfModels.removeAll { $0.key == pdf.key }
                         self?.loadFolders()
@@ -362,31 +419,46 @@ extension PDFListViewModel {
         case .favorite:
             filteredModels = allPdfModels.filter { $0.isFavorite }
         case .recent:
-            filteredModels = allPdfModels.sorted(by: { $0.lastOpenTime ?? .distantPast > $1.lastOpenTime ?? .distantPast })
+            filteredModels = allPdfModels.filter { $0.lastOpenTime != nil }
         case .folder(let folder):
             filteredModels = allPdfModels.filter { folder.pdfIds.contains($0.key) }
         }
 
+        let sortedModels = (currentSelection == .recent ? .lastOpened : sortOrder).sorted(filteredModels)
+
         if searchText.isEmpty {
-            visiblePdfModels = filteredModels
+            visiblePdfModels = sortedModels
         } else {
             let query = searchText.lowercased()
-            visiblePdfModels = filteredModels.filter { pdf in
+            visiblePdfModels = sortedModels.filter { pdf in
                 (pdf.title?.lowercased().contains(query) ?? false) ||
                 (pdf.author?.lowercased().contains(query) ?? false)
             }
         }
     }
     
-    func getRecentFiles() -> [PDFModelData] {
-        allPdfModels.sorted(by: { $0.lastOpenTime ?? .distantPast > $1.lastOpenTime ?? .distantPast })
+    /// Opened documents, newest first.
+    var recentlyOpened: [PDFModelData] {
+        LibrarySortOrder.lastOpened.sorted(allPdfModels.filter { $0.lastOpenTime != nil })
     }
 
-    var lastOpenedPdf: PDFModelData? {
-        visiblePdfModels
-            .filter { $0.lastOpenTime != nil }
-            .sorted { $0.lastOpenTime! > $1.lastOpenTime! }
-            .first
+    /// Points a document whose file went missing at the file the user picked.
+    /// Its place, markup and folders stay, because the key does not change.
+    func replaceFile(of pdf: PDFModelData, with bookmark: BookmarkDataClass) {
+        let located = PDFModelData(key: pdf.key, bookmarkData: bookmark.data, annotationdata: pdf.annotationdata,
+                                   isFavorite: pdf.isFavorite, lastOpenedPage: pdf.lastOpenedPage,
+                                   lastOpenTime: pdf.lastOpenTime, readsFile: true)
+        guard located.isReadable else {
+            showToast(AppStrings.Import.unreadable)
+            return
+        }
+        repository.update(updatedPdfData: located)
+            .receive(on: DispatchQueue.main)
+            .sink(receiveCompletion: { _ in }, receiveValue: { [weak self] _ in
+                ThumbnailStore.shared.remove(pdf.cacheID)
+                self?.reloadLibrary()
+            })
+            .store(in: &cancellables)
     }
 
     // MARK: - Multi-Select Actions

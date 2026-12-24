@@ -13,7 +13,7 @@ enum AppAnimations {
     static let fast: Double = 0.2
     static let normal: Double = 0.3
     static let slow: Double = 0.5
-    static let splashHold: Double = 1.6
+    static let splashHold: Double = 0.7
     
     // MARK: - Springs
     

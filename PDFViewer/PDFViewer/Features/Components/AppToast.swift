@@ -24,6 +24,7 @@ struct AppToast: View {
 
 struct AppToastOverlay: ViewModifier {
     let message: String?
+    var bottomPadding: CGFloat = AppSpacing.xxxl
     
     func body(content: Content) -> some View {
         ZStack(alignment: .bottom) {
@@ -31,7 +32,7 @@ struct AppToastOverlay: ViewModifier {
             
             if let message {
                 AppToast(message: message)
-                    .padding(.bottom, AppSpacing.xxxl)
+                    .padding(.bottom, bottomPadding)
                     .transition(AppAnimations.slideUp)
             }
         }
@@ -40,8 +41,8 @@ struct AppToastOverlay: ViewModifier {
 }
 
 extension View {
-    func appToast(message: String?) -> some View {
-        modifier(AppToastOverlay(message: message))
+    func appToast(message: String?, bottomPadding: CGFloat = AppSpacing.xxxl) -> some View {
+        modifier(AppToastOverlay(message: message, bottomPadding: bottomPadding))
     }
 }
 

@@ -6,12 +6,14 @@
 //
 
 import Foundation
-import PDFKit
 
 class PDFModelData: Identifiable {
     let id: String = UUID().uuidString
     let key: String
-    var urlPath: String?
+    /// Names this document's entry in `ThumbnailStore`.
+    let cacheID: String
+    /// False when the file could not be opened as a PDF.
+    let isReadable: Bool
     var title: String?
     var author: String?
     let bookmarkData: Data?
@@ -20,15 +22,16 @@ class PDFModelData: Identifiable {
     var lastOpenedPage: Int
     var lastOpenTime: Date?
 
-    var thumbImage: UIImage?
     var totalPageCount: Int = 0
 
+    /// Uses cached details when there are any. Pass `readsFile` to open the PDF regardless.
     init(key: String,
          bookmarkData: Data?,
          annotationdata : Data?,
          isFavorite: Bool,
          lastOpenedPage: Int,
-         lastOpenTime: Date?) {
+         lastOpenTime: Date?,
+         readsFile: Bool = false) {
         self.key = key
 
         self.bookmarkData = bookmarkData
@@ -37,7 +40,14 @@ class PDFModelData: Identifiable {
         self.lastOpenTime = lastOpenTime
         self.annotationdata = annotationdata
 
-        decomposeBookmarkData()
+        let store = ThumbnailStore.shared
+        cacheID = ThumbnailStore.id(key: key, bookmarkData: bookmarkData)
+        let source = ThumbnailStore.Source(id: cacheID, bookmarkData: bookmarkData)
+        let info = (readsFile ? nil : store.info(for: cacheID)) ?? store.readInfo(for: source)
+        isReadable = info != nil
+        title = info?.title
+        author = info?.author
+        totalPageCount = info?.pageCount ?? 0
     }
 }
 
@@ -57,29 +67,34 @@ extension PDFModelData: Equatable, Hashable {
 
 extension PDFModelData {
     
-    func decomposeBookmarkData() {
-        guard let url = resolveSecureURL() else {
-            return
-        }
-        defer { url.stopAccessingSecurityScopedResource() }
-
-        
-        guard let document = PDFDocument(url: url) else {
-            print("Failed to open PDFDocument.")
-            return
-        }
-        urlPath = url.absoluteString
-        
-        let page = document.page(at: 0)
-        thumbImage = page?.thumbnail(of: CGSize(width: 100, height: 140), for: .cropBox)
-        totalPageCount = document.pageCount
-        author = document.documentAttributes?[PDFDocumentAttribute.authorAttribute] as? String ?? "Unknown"
-        let metadataTitle = (document.documentAttributes?[PDFDocumentAttribute.titleAttribute] as? String)?
-            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        title = metadataTitle.isEmpty ? url.lastPathComponent : metadataTitle
+    /// The title without the ".pdf" of documents that are named after their file.
+    var displayTitle: String {
+        let title = title ?? AppStrings.PDFInfo.untitledDocument
+        return title.lowercased().hasSuffix(".pdf") && title.count > 4 ? String(title.dropLast(4)) : title
     }
-    
+
+    /// False when the file was moved, deleted or not downloaded.
+    var fileExists: Bool {
+        guard let url = resolveSecureURL() else { return false }
+        defer { url.stopAccessingSecurityScopedResource() }
+        return FileManager.default.fileExists(atPath: url.path)
+    }
+
+    /// How far the reader got, 0...1. Nil for a document that was never opened.
+    var readingProgress: Double? {
+        guard lastOpenTime != nil, totalPageCount > 0 else { return nil }
+        return min(1, Double(max(1, lastOpenedPage)) / Double(totalPageCount))
+    }
+
+    var coverSource: ThumbnailStore.Source {
+        ThumbnailStore.Source(id: cacheID, bookmarkData: bookmarkData)
+    }
+
     func resolveSecureURL() -> URL? {
+        Self.secureURL(from: bookmarkData)
+    }
+
+    static func secureURL(from bookmarkData: Data?) -> URL? {
         guard let bookmarkData = bookmarkData else { return nil }
         var isStale = false
         do {

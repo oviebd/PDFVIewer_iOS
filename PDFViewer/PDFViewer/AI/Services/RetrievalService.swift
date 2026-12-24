@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import NaturalLanguage
 
 protocol RetrievalServiceProtocol {
     func retrieve(query: String, documentID: String, limit: Int) async throws -> [DocumentChunk]
@@ -12,8 +13,21 @@ protocol RetrievalServiceProtocol {
 struct RetrievalService: RetrievalServiceProtocol {
     private let indexService: DocumentIndexServiceProtocol
 
-    init(indexService: DocumentIndexServiceProtocol = DocumentIndexService()) {
+    /// Words close in meaning to a word, so "car" also finds "vehicle".
+    private let relatedWords: (String) -> [String]
+
+    init(
+        indexService: DocumentIndexServiceProtocol = DocumentIndexService(),
+        relatedWords: @escaping (String) -> [String] = RetrievalService.wordsLike
+    ) {
         self.indexService = indexService
+        self.relatedWords = relatedWords
+    }
+
+    static func wordsLike(_ word: String) -> [String] {
+        let language = NLLanguageRecognizer.dominantLanguage(for: word) ?? .english
+        guard let embedding = NLEmbedding.wordEmbedding(for: language) ?? NLEmbedding.wordEmbedding(for: .english) else { return [] }
+        return embedding.neighbors(for: word, maximumCount: 12).filter { $0.1 < 1 }.map(\.0)
     }
 
     func retrieve(query: String, documentID: String, limit: Int) async throws -> [DocumentChunk] {
@@ -23,8 +37,9 @@ struct RetrievalService: RetrievalServiceProtocol {
         let queryTokens = tokenize(query)
         guard !queryTokens.isEmpty else { return [] }
 
+        let related = queryTokens.map { Set(relatedWords($0)) }
         let scored = chunks.map { chunk -> (DocumentChunk, Double) in
-            let score = scoreChunk(chunk, queryTokens: queryTokens, query: query)
+            let score = scoreChunk(chunk, queryTokens: queryTokens, related: related, query: query)
             return (chunk, score)
         }
         .filter { $0.1 > 0 }
@@ -36,7 +51,7 @@ struct RetrievalService: RetrievalServiceProtocol {
         return Array(scored.prefix(limit).map(\.0))
     }
 
-    private func scoreChunk(_ chunk: DocumentChunk, queryTokens: [String], query: String) -> Double {
+    private func scoreChunk(_ chunk: DocumentChunk, queryTokens: [String], related: [Set<String>], query: String) -> Double {
         let text = chunk.text.lowercased()
         let normalizedQuery = query.lowercased()
 
@@ -45,10 +60,12 @@ struct RetrievalService: RetrievalServiceProtocol {
         }
 
         let chunkTokens = Set(tokenize(chunk.text))
-        let overlap = queryTokens.filter { chunkTokens.contains($0) }.count
-        guard overlap > 0 else { return 0 }
-
-        return Double(overlap) / Double(queryTokens.count)
+        // The word itself counts more than one that only means something similar.
+        let matched = zip(queryTokens, related).reduce(0.0) { total, word in
+            if chunkTokens.contains(word.0) { return total + 1 }
+            return total + (chunkTokens.isDisjoint(with: word.1) ? 0 : 0.5)
+        }
+        return matched / Double(queryTokens.count)
     }
 
     private func tokenize(_ text: String) -> [String] {

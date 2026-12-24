@@ -15,7 +15,6 @@ enum AppStrings {
     
     enum Splash {
         static let appName = "PureRead"
-        static let tagline = "Your personal PDF library"
     }
     
     // MARK: - Navigation
@@ -32,27 +31,45 @@ enum AppStrings {
     // MARK: - PDF List
     
     enum PDFList {
-        static let searchPrompt = "Search by title or author"
-        static let selectAll = "Select All"
-        static let deselectAll = "Deselect All"
-        static let layoutList = "List view"
-        static let layoutGrid = "Grid view"
-        static let clearSearch = "Clear search"
-        
-        static func documentCount(_ count: Int) -> String {
-            count == 1 ? "1 document" : "\(count) documents"
-        }
+        static let searchPrompt = "Search library"
+        static let selectAll = "Select all"
+        static let deselectAll = "Deselect all"
+        static let layout = "Layout"
+        static let layoutList = "List"
+        static let layoutGrid = "Grid"
+        static let sortBy = "Sort by"
+        static let sortLastOpened = "Last opened"
+        static let sortTitle = "Title"
+        static let sortDateAdded = "Date added"
+        static let viewOptions = "View options"
+        static let selectDocuments = "Select documents"
+        static let allDocuments = "All documents"
+        static let showSidebar = "Show sidebar"
+        static let hideSidebar = "Hide sidebar"
+        static let importShort = "Import"
+        static let continueReading = "Continue reading"
+        static let resume = "Resume"
 
-        static let selectDocumentTitle = "Select a Document"
-        static let selectDocumentSubtitle = "Choose a PDF from your library to start reading."
+        static func selectedCount(_ count: Int) -> String { "\(count) selected" }
+        static let clearSearch = "Clear search"
+        static let importPDFs = "Import PDFs"
+        
     }
     
     // MARK: - Empty State
     
     enum EmptyState {
-        static let title = "No PDFs yet"
-        static let subtitle = "Import your first PDF to start reading"
-        static let importButton = "Import PDF"
+        static let title = "Add your first PDF"
+        static let subtitle = "Choose files from iCloud Drive or this device. PureRead keeps your place in every one."
+        static let dropTitle = "Drop your PDFs here"
+        static let dropSubtitle = "Drag them in from Files, or choose them yourself. PureRead keeps your place in every one."
+        static let restore = "Restore from iCloud backup"
+        static let noFavoritesTitle = "No favorites yet"
+        static let noFavoritesSubtitle = "Press and hold a document, then choose Favorite."
+        static let noRecentTitle = "Nothing opened yet"
+        static let noRecentSubtitle = "Documents you read show up here."
+        static let emptyFolderTitle = "This folder is empty"
+        static let emptyFolderSubtitle = "Press and hold a document, then choose Move."
     }
     
     // MARK: - Filters
@@ -61,16 +78,44 @@ enum AppStrings {
         static let all = "All"
         static let favorites = "Favorites"
         static let recent = "Recent"
-        static let new = "New"
     }
     
     // MARK: - Folders
     
     enum Folders {
-        static let newFolderTitle = "New Folder"
-        static let folderNamePlaceholder = "Folder Name"
-        static let moveToFolder = "Move to Folder"
-        static let noFolder = "No Folder"
+        static let title = "Folders"
+        static let newFolderTitle = "New folder"
+        static let folderNamePlaceholder = "Folder name"
+        static let moveToFolder = "Move to folder"
+        static let newFolderDetail = "Keep related PDFs together"
+        static let current = "In this folder now"
+
+        static func documentCount(_ count: Int) -> String {
+            count == 1 ? "1 document" : "\(count.formatted()) documents"
+        }
+
+        static let options = "Folder options"
+        static let delete = "Delete folder"
+        static let rename = "Rename"
+        static let renameTitle = "Rename folder"
+        static let deleteTitle = "Delete folder?"
+        static let deleteMessage = "The documents in it stay in your library."
+
+        static func search(_ folder: String) -> String { "Search \(folder)" }
+
+        static func newFolder(with count: Int) -> String {
+            count == 1 ? "New folder with this document" : "New folder with these documents"
+        }
+
+        static func takeOut(of folders: [FolderModelData]) -> String {
+            folders.count == 1 ? "Take out of \(folders[0].title)" : "Take out of their folders"
+        }
+
+        static func moved(_ pdfs: [PDFModelData], to folder: FolderModelData?) -> String {
+            let what = pdfs.count == 1 ? "‘\(pdfs[0].displayTitle)’" : "\(pdfs.count) documents"
+            guard let folder else { return "Took \(what) out of its folder" }
+            return "Moved \(what) to \(folder.title)"
+        }
     }
     
     // MARK: - Actions
@@ -78,20 +123,27 @@ enum AppStrings {
     enum Actions {
         static let delete = "Delete"
         static let move = "Move"
-        static let deletePDF = "Delete PDF?"
-        static let deleteSelectedPDFs = "Delete Selected PDFs?"
+        static let select = "Select"
+        static let backUp = "Back up"
+        static let favorite = "Favorite"
+        static let unfavorite = "Remove from favorites"
+
+        static func deleteTitle(_ count: Int) -> String {
+            count == 1 ? "Delete this document?" : "Delete \(count) documents?"
+        }
     }
     
     // MARK: - Confirmation Messages
     
     enum Confirmation {
-        static func deleteConfirmation(title: String?) -> String {
-            "Are you sure you want to delete '\(title ?? "this PDF")'? This action cannot be undone."
+        static func delete(_ pdfs: [PDFModelData]) -> String {
+            let what = pdfs.count == 1 ? "‘\(pdfs[0].displayTitle)’" : "They"
+            return "\(what) and any markup will be removed from PureRead. The original files stay where they are."
         }
-        
-        static func deleteMultipleConfirmation(count: Int) -> String {
-            "Are you sure you want to delete \(count) selected PDFs? This action cannot be undone."
-        }
+
+        static let missingTitle = "This file can't be found"
+        static let missingMessage = "It may have been moved, deleted or not downloaded from iCloud Drive. Your place and markup are still here."
+        static let locate = "Locate file"
     }
     
     // MARK: - PDF Info
@@ -103,84 +155,96 @@ enum AppStrings {
         static let pages = "Pages"
         static let opened = "Opened"
         static let justNow = "just now"
+        static let notOpened = "Not opened yet"
         static let noData = "No data"
         
         static func pageCount(_ count: Int) -> String {
-            "\(count) Pages"
+            count == 1 ? "1 page" : "\(count.formatted()) pages"
+        }
+
+        static func pagePosition(_ page: Int, of count: Int) -> String {
+            "Page \(max(1, page).formatted()) of \(count.formatted())"
+        }
+
+        static func percentRead(_ progress: Double) -> String {
+            "\(progress.formatted(.percent.precision(.fractionLength(0)))) read"
         }
     }
     
     // MARK: - Reading Mode
     
     enum ReadingMode {
-        static let title = "Reading Mode"
-        static let normal = "Normal"
+        static let title = "Reading mode"
+        static let open = "Reading mode and brightness"
+        static let pageMovement = "Page movement"
+        static let normal = "White"
         static let sepia = "Sepia"
         static let night = "Night"
-        static let eyeComfort = "Eye Comfort"
+        static let eyeComfort = "Comfort"
+        static let scroll = "Scroll"
+        static let turnPages = "Turn pages"
+        static let sample = "Aa"
     }
-    
-    // MARK: - Annotation
-    
-    enum Annotation {
-        static let setWidth = "Set Width"
-        static let savingPDF = "Saving PDF…"
+
+    // MARK: - Markup
+
+    enum Markup {
+        static let title = "Markup"
+        static let pen = "Pen"
+        static let highlight = "Highlight"
+        static let erase = "Erase"
+        static let undo = "Undo"
+        static let redo = "Redo"
+        static let width = "Line width"
+        static let colorAndWidth = "Color and width"
+        static let yellow = "Yellow"
+        static let green = "Green"
+        static let blue = "Blue"
+        static let pink = "Pink"
+        static let black = "Black"
+        static let saving = "Saving PDF…"
+        static let exportFailedTitle = "Couldn't save a copy"
+        static let exportFailedMessage = "Check that there is free space on this device, then try again."
+        static let inputAutomatic = "Automatic"
+        static let inputPencilOnly = "Pencil draws, fingers scroll"
+        static let inputFingersDraw = "Fingers draw"
     }
     
     // MARK: - AI
     
     enum AI {
-        static let assistantTitle = "AI Assistant"
-        static let assistantSubtitle = "What would you like to do?"
-        static let explain = "Explain"
-        static let askPDF = "Ask PDF"
-        static let smartSearch = "Smart Search"
-        static let summarize = "Summarize"
-        static let explainWithAI = "Explain with AI"
-        static let explainMore = "Explain More"
-        static let askAboutThis = "Ask About This"
-        static let searchPrompt = "What are you looking for?"
-        static let exact = "Exact"
-        static let smart = "Smart"
-        static let sources = "Sources"
-        static let basedOn = "Based on:"
-        static let viewSources = "View Sources"
-        static let currentPage = "Current Page"
-        static let selectedText = "Selected Text"
-        static let entireDocument = "Entire Document"
-        static let documentSummary = "Document Summary"
-        static let overview = "Overview"
-        static let keyPoints = "Key Points"
-        static let selectedTextPreview = "Selected Text"
-        static let explanation = "Explanation"
-        static let disclaimer = "AI can make mistakes. Verify important information against the original document."
-        static let preparing = "Preparing this document…"
-        static let retrieving = "Finding relevant sections…"
+        static let ask = "Ask"
+        static let explainWithAI = "Explain"
+        static let summarizePage = "Summarize page"
+        static let summarizeDocument = "Summarize document"
+        static let explainSimply = "Explain simply"
+        static let whatIsItAbout = "What is this about?"
+        static let placeholder = "Ask about this document"
+        static let send = "Send"
+        static let stop = "Stop"
+        static let intro = "Ask a question, or start with one of these."
+        static let disclaimer = "Runs on this device. Check answers against the page."
+        static let preparing = "Reading the document…"
+        static let retrieving = "Finding the right pages…"
         static let generating = "Thinking…"
-        static let unavailable = "On-device AI isn't available on this device."
-        static let unsupported = "On-device AI requires iOS 26 or later."
+        static let unavailable = "Ask isn't available right now. Try again later."
+        static let unsupported = "Ask needs iOS 26 or later and Apple Intelligence."
         static let modelNotReady = "Apple Intelligence is still setting up on this device. Try again in a few minutes."
-        static let deviceNotEligible = "This device doesn't support Apple Intelligence."
-        static let assetsUnavailable = "On-device AI models aren't available yet. On Simulator, use macOS 26+ with Apple Intelligence enabled and matching Xcode/Simulator versions. On device, turn on Apple Intelligence in Settings."
-        static let simulatorUnavailable = "On-device AI in Simulator requires macOS 26 or later with Apple Intelligence enabled on your Mac, plus matching Xcode and Simulator versions."
+        static let deviceNotEligible = "Ask needs Apple Intelligence, which this device doesn't support."
+        static let assetsUnavailable = "Turn on Apple Intelligence in the Settings app to use Ask."
+        static let simulatorUnavailable = "Ask in Simulator needs Apple Intelligence turned on on this Mac."
         static let errorGeneric = "Something went wrong. Try again."
-        static let emptySelection = "Select some text to continue."
-        static let tryAgain = "Try Again"
-        static let cancel = "Cancel"
-        static let noResults = "No results found."
-        static let suggestedPromptsTitle = "Suggested questions"
-        static let messagePlaceholder = "Message"
-        
-        static let suggestedPrompts = [
-            "What is this document about?",
-            "What are the key points?",
-            "What are the important dates?",
-            "What are the risks?",
-            "What does this document say about payment?"
-        ]
-        
+        static let emptySelection = "There is no text here to read. The page may be a scan or a picture."
+        static let tryAgain = "Try again"
+
+        static func explain(_ text: String) -> String { "Explain “\(text)”" }
+
+        static func summarize(page: Int) -> String { "Summarize page \(page.formatted())" }
+
+        static func explainSimply(page: Int) -> String { "Explain page \(page.formatted()) simply" }
+
         static func pageLabel(_ page: Int) -> String {
-            "Page \(page)"
+            "Page \(page.formatted())"
         }
     }
     
@@ -195,62 +259,127 @@ enum AppStrings {
     // MARK: - Import
     
     enum Import {
-        static let title = "PDF Import"
-        static let importing = "Importing PDFs..."
-        static let complete = "Import Complete"
-        static let cancelled = "Import Cancelled"
-        static let alreadyInLibrary = "Already in Library"
-        static let unreadable = "This file couldn't be opened as a PDF."
-        static let waiting = "Waiting..."
-        static let success = "Success"
-        
-        static func progressCompleted(_ success: Int, _ total: Int) -> String {
-            "\(success) of \(total) completed"
+        static let alreadyInLibrary = "Already in your library"
+        static let unreadable = "This file couldn't be opened as a PDF"
+        static let notSaved = "This file couldn't be saved to your library"
+        static let waiting = "Waiting"
+        static let adding = "Adding…"
+        static let notAdded = "Not added"
+        static let success = "Added"
+
+        static func title(_ count: Int) -> String {
+            count == 1 ? "Adding 1 PDF" : "Adding \(count) PDFs"
         }
-        
-        static func completeSummary(_ success: Int, _ total: Int) -> String {
-            "Successfully imported \(success) out of \(total) files"
+
+        static func finishedTitle(_ added: Int) -> String {
+            switch added {
+            case 0: return "No PDFs added"
+            case 1: return "Added 1 PDF"
+            default: return "Added \(added) PDFs"
+            }
         }
-        
-        static func cancelledSummary(_ success: Int) -> String {
-            "Import stopped after \(success) files"
+
+        static func progress(added: Int, remaining: Int) -> String {
+            "\(added) added, \(remaining) to go"
         }
+
+        static func skipped(_ count: Int) -> String {
+            count == 1 ? "1 file was skipped" : "\(count) files were skipped"
+        }
+
+        static let stopped = "Stopped early. What was added stays in your library."
     }
     
     // MARK: - Viewer
     
     enum Viewer {
-        static let goToPage = "Go to Page"
-        static let pageNumberPlaceholder = "Page number"
+        static let back = "Back"
+        static let ask = "Ask"
+        static let more = "More"
+        static let search = "Search"
+        static let share = "Share with markup"
+        static let contents = "Contents"
+        static let pages = "Pages"
+        static let showContents = "Show contents"
+        static let hideContents = "Hide contents"
+        static let brightness = "Brightness"
+        static let zoomIn = "Zoom in"
+        static let zoomOut = "Zoom out"
+        static let goToPage = "Go to page"
         static let go = "Go"
-        static let setBrightness = "Set Brightness"
-        static let lineWidth = "Line Width"
-        static let share = "Share"
-        static let success = "Success"
-        static let openLocation = "Open Location"
-        
-        static func totalPages(_ count: Int) -> String {
-            "Total pages: \(count)"
+        static let pageScrubber = "Page"
+        static let previousPage = "Previous page"
+        static let nextPage = "Next page"
+        static let expand = "Show sections"
+        static let collapse = "Hide sections"
+        static let exactWords = "Exact words"
+        static let byMeaning = "By meaning"
+        static let searchPrompt = "Search this document"
+        static let searching = "Searching…"
+        static let searchHint = "Find words, or switch to By meaning to search for an idea."
+        static let cannotOpen = "This document can't be opened"
+
+        static func position(_ page: Int, of count: Int) -> String {
+            "\(page.formatted()) of \(count.formatted())"
         }
-        
-        static func invalidPageNumber() -> String {
-            "Please enter a valid number"
+
+        static func ofCount(_ count: Int) -> String { "of \(count.formatted())" }
+
+        static func matches(_ count: Int, in title: String) -> String {
+            let shown = count >= SearchUseCase.mostMatches ? "\(count.formatted())+" : count.formatted()
+            return count == 1 ? "1 match in \(title)" : "\(shown) matches in \(title)"
         }
-        
-        static func pageRange(_ total: Int) -> String {
-            "Page range: 1 to \(total)"
-        }
-        
-        static func saveSuccessMessage(_ fileName: String, _ location: String) -> String {
-            "\"\(fileName)\" is saved successfully at \(location)."
-        }
+
+        static func noMatches(_ text: String) -> String { "Nothing found for “\(text)”" }
+
+        static func askInstead(_ text: String) -> String { "Ask about “\(text)” instead" }
     }
     
     // MARK: - Premium
     
     enum Premium {
-        static let featureTitle = "Premium Feature"
-        static let upgrade = "Upgrade"
+        static let title = "Room for every PDF"
+        static let see = "See Premium"
+        static let get = "Get Premium"
+        static let notNow = "Not now"
+        static let name = "Premium"
+
+        static let unlimitedTitle = "Unlimited PDFs and folders"
+        static func unlimitedDetail(pdfs: Int, folders: Int) -> String {
+            "Free includes \(pdfs) PDFs and \(folders == 1 ? "1 folder" : "\(folders) folders")"
+        }
+        static let backupTitle = "iCloud backup"
+        static let backupDetail = "Your documents and your markup"
+        static let exportTitle = "Export"
+        static let exportDetail = "Save a copy with your markup included"
+
+        static let yearly = "Yearly"
+        static let monthly = "Monthly"
+        static let lifetime = "Lifetime, pay once"
+        static func perYear(_ price: String) -> String { "\(price) a year" }
+        static func perMonth(_ price: String) -> String { "\(price) a month" }
+
+        static let renews = "Renews automatically until you cancel."
+        static let paidOnce = "One payment. Nothing to renew or cancel."
+        static let terms = "Terms of use"
+        static let privacy = "Privacy policy"
+
+        static let loadingPrices = "Loading prices"
+        static let noPricesTitle = "Prices didn’t load"
+        static let noPricesMessage = "Check your internet connection and try again."
+        static let purchaseFailedTitle = "The purchase didn’t go through"
+        static let purchaseFailedMessage = "You haven’t been charged. Try again in a moment."
+        static let pendingTitle = "Waiting for approval"
+        static let pendingMessage = "Premium turns on by itself once the purchase is approved."
+
+        static func pdfLimitTitle(_ limit: Int) -> String { "You’ve used all \(limit) free PDFs" }
+        static let pdfLimitMessage = "Premium has no limit. You can also remove a PDF to make room."
+        static let folderLimitTitle = "Free includes one folder"
+        static let folderLimitMessage = "Premium gives you as many folders as you like."
+        static let exportTitleAlert = "Export is part of Premium"
+        static let exportMessage = "Save a copy of this PDF with your markup included."
+        static let backupTitleAlert = "iCloud backup is part of Premium"
+        static let backupMessage = "Keep your PDFs and markup safe, and open them on your other devices."
     }
     
     // MARK: - Common
@@ -264,77 +393,66 @@ enum AppStrings {
 
     enum Settings {
         static let title = "Settings"
-        static let appName = "PDF Viewer"
-        static let heroSubtitle = "Your personal PDF library"
+
         static let appearance = "Appearance"
-        static let theme = "Theme"
         static let themeSystem = "System"
         static let themeLight = "Light"
         static let themeDark = "Dark"
-        static let themeSystemSubtitle = "Follows your device setting"
-        static let themeLightSubtitle = "Always use light appearance"
-        static let themeDarkSubtitle = "Always use dark appearance"
-        static let subscription = "Subscription"
-        static let currentPlan = "Current Plan"
-        static let status = "Status"
-        static let upgradePlan = "Upgrade to Premium"
-        static let changePlan = "Change Plan"
-        static let restorePurchases = "Restore Purchases"
-        static let manageSubscription = "Manage Subscription"
+
+        static let pageColor = "Default reading mode"
+        static let reading = "Reading"
+        static let pageTurning = "Page turning"
+        static let applePencil = "Apple Pencil"
+        static let ask = "Ask"
+
         static let account = "Account"
-        static let active = "Active"
-        static let premiumUnlockSubtitle = "Unlimited PDFs, folders, and premium tools"
-        static let restoring = "Restoring…"
-        static let restoreSuccess = "Purchases restored successfully."
-        static let restoreNothingFound = "No previous purchases were found for this Apple Account."
-        static let restoreError = "Could not restore purchases. Please try again."
-        static let renewsOn = "Renews on"
-        static let expiresOn = "Expires on"
-        static let lifetimeAccess = "Lifetime access"
-        static let freePlan = "Free"
-        static let themeSectionHint = "Choose how the app looks on this device"
-        static let backupSubtitle = "Back up PDFs and annotations to iCloud"
-        static let accountSubtitle = "Purchases and billing"
-        
-        static let premiumFeatures = [
-            "Unlimited PDFs & folders",
-            "iCloud backup with annotations",
-            "Export, favorites & go to page",
-            "Full annotation history"
-        ]
+        static let restorePurchases = "Restore purchases"
+        static let restoreSuccess = "Premium is back on this device."
+        static let restoreNothingFound = "There are no earlier purchases on this Apple Account."
+        static let restoreError = "Your purchases couldn’t be restored. Check your internet connection and try again."
+        static let manageSubscription = "Manage subscription"
+
+        static let onFree = "Your library is on Free"
+        static let onPremium = "You have Premium"
+        static let freeDetail = "Premium removes both limits and adds iCloud backup."
+        static let premiumDetail = "Unlimited PDFs and folders, iCloud backup and export."
+        static let lifetime = "Yours for good."
+        static func renews(_ date: String) -> String { "Renews on \(date)." }
+        static func ends(_ date: String) -> String { "Ends on \(date)." }
+        static let pdfs = "PDFs"
+        static let folders = "Folders"
+        static func used(_ count: Int, of limit: Int) -> String { "\(count.formatted()) of \(limit.formatted())" }
+        static func version(_ version: String) -> String { "PureRead \(version)" }
     }
 
-    // MARK: - iCloud Sync
+    // MARK: - iCloud backup
 
     enum Cloud {
-        static let backupTitle = "iCloud Backup"
-        static let browseTitle = "iCloud Backup"
-        static let uploadAction = "Upload"
+        static let backupTitle = "iCloud backup"
+        static func inCloud(_ count: Int) -> String { count == 1 ? "1 PDF in iCloud" : "\(count.formatted()) PDFs in iCloud" }
+        static let includesMarkup = "Includes markup"
+        static let savedWithMarkup = "Markup is saved with each one"
+        static let choose = "Choose PDFs to back up"
+        static let backedUp = "Backed up"
         static let importAction = "Import"
-        static let imported = "Imported"
+        static func importLabel(_ title: String) -> String { "Import \(title)" }
+        static func onThisDevice(isPad: Bool) -> String { isPad ? "On this iPad" : "On this iPhone" }
+        static let loading = "Checking iCloud"
+
         static let emptyTitle = "Nothing in iCloud yet"
-        static let emptySubtitle = "Select PDFs in your library and tap Upload to back them up here."
-        static let signedOutTitle = "Sign in to iCloud"
-        static let signedOutSubtitle = "Turn on iCloud Drive in Settings to back up and sync your PDFs across devices."
-        static let premiumTitle = "iCloud Backup is Premium"
-        static let premiumSubtitle = "Upgrade to back up your PDFs — with annotations — to iCloud and restore them on any device."
-        static let premiumUpgrade = "Upgrade to Premium"
-        static let loading = "Loading your iCloud library…"
-        static let retry = "Try Again"
-        static let uploadRestricted = "Upgrade to Premium to back up your PDFs to iCloud."
+        static let emptySubtitle = "Back up a PDF and it shows up here, on all your devices."
+        static let signedOutTitle = "iCloud Drive is off"
+        static let signedOutSubtitle = "Open the Settings app, tap your name, then iCloud, and turn on iCloud Drive."
+        static let premiumTitle = "Keep your PDFs safe"
+        static let premiumSubtitle = "Premium backs up your PDFs and markup to iCloud, so you can open them on your other devices."
+        static let failedTitle = "iCloud didn’t answer"
+        static let actionFailedTitle = "That didn’t work"
+        static let retry = "Try again"
 
         static func uploadingCount(_ count: Int) -> String {
-            count == 1 ? "Uploading 1 file to iCloud…" : "Uploading \(count) files to iCloud…"
+            count == 1 ? "Backing up 1 PDF" : "Backing up \(count) PDFs"
         }
-
-        static func uploaded(_ title: String) -> String {
-            "Backed up '\(title)'"
-        }
-
-        static func importedTitle(_ title: String) -> String {
-            "Imported '\(title)'"
-        }
-        
-        static let includesAnnotations = "Includes annotations"
+        static func uploaded(_ title: String) -> String { "Backed up “\(title)”" }
+        static func importedTitle(_ title: String) -> String { "Imported “\(title)”" }
     }
 }
