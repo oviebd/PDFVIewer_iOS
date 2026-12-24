@@ -86,7 +86,14 @@ final class PDFListViewModel: ObservableObject {
         repository.retrieveFolders()
             .receive(on: DispatchQueue.main)
             .sink(receiveCompletion: { _ in }, receiveValue: { [weak self] folders in
-                self?.folders = folders
+                guard let self else { return }
+                self.folders = folders
+                // Reloading creates new folder objects; keep the open folder pointing at the fresh one.
+                if case .folder(let selected) = self.currentSelection,
+                   let reloaded = folders.first(where: { $0.id == selected.id }) {
+                    self.currentSelection = .folder(reloaded)
+                    self.applySelection()
+                }
             })
             .store(in: &cancellables)
     }
@@ -122,14 +129,11 @@ final class PDFListViewModel: ObservableObject {
         repository.deleteFolder(folderId: folder.id)
             .receive(on: DispatchQueue.main)
             .sink(receiveCompletion: { _ in }, receiveValue: { [weak self] success in
-                if success {
-                if success {
-                    if case .folder(let selected) = self?.currentSelection, selected.id == folder.id {
-                        self?.currentSelection = .all
-                    }
-                    self?.loadFolders()
+                guard let self, success else { return }
+                if case .folder(let selected) = self.currentSelection, selected.id == folder.id {
+                    self.updateSelection(.all)
                 }
-                }
+                self.loadFolders()
             })
             .store(in: &cancellables)
     }
@@ -199,6 +203,12 @@ final class PDFListViewModel: ObservableObject {
         applySelection()
     }
 
+    /// Reflects a document being opened right away ("Opened…" label, Recent order, resume button).
+    func markOpened(_ pdf: PDFModelData) {
+        pdf.lastOpenTime = Date()
+        applySelection()
+    }
+
     func loadPDFs() -> AnyPublisher<[PDFModelData], Error> {
         isLoading = true
 
@@ -249,7 +259,9 @@ final class PDFListViewModel: ObservableObject {
             .receive(on: DispatchQueue.main)
             .sink(receiveCompletion: { _ in }, receiveValue: { [weak self] models in
                 guard let self = self else { return }
-                self.allPdfModels = models.sorted(by: { $0.lastOpenTime ?? .distantPast > $1.lastOpenTime ?? .distantPast })
+                // Keep the objects already on screen: an open viewer shares them with this list.
+                let current = Dictionary(self.allPdfModels.map { ($0.key, $0) }, uniquingKeysWith: { first, _ in first })
+                self.allPdfModels = models.map { current[$0.key] ?? $0 }.sorted(by: { $0.lastOpenTime ?? .distantPast > $1.lastOpenTime ?? .distantPast })
                 self.applySelection()
                 self.refreshCloudBadges()
             })
@@ -260,15 +272,22 @@ final class PDFListViewModel: ObservableObject {
         model.toggleFavorite()
         repository.update(updatedPdfData: model)
             .receive(on: DispatchQueue.main)
-            .sink(receiveCompletion: { _ in }, receiveValue: { [weak self] updatedModel in
+            .sink(receiveCompletion: { [weak self] completion in
+                if case .failure = completion {
+                    model.toggleFavorite()
+                    self?.applySelection()
+                }
+            }, receiveValue: { [weak self] updatedModel in
                 self?.UpdatePdfList(updatedModel: updatedModel)
             })
             .store(in: &cancellables)
     }
 
     private func UpdatePdfList(updatedModel: PDFModelData) {
-        if let index = allPdfModels.firstIndex(where: { $0.key == updatedModel.key }) {
-            allPdfModels[index] = updatedModel
+        if let model = allPdfModels.first(where: { $0.key == updatedModel.key }) {
+            // Update in place. Swapping in a copy would leave an open viewer on a different
+            // object, and the two would overwrite each other's annotations and favorite flag.
+            model.isFavorite = updatedModel.isFavorite
             applySelection()
         }
     }
@@ -316,6 +335,7 @@ final class PDFListViewModel: ObservableObject {
                     if isSuccess {
                         self?.visiblePdfModels.removeAll { $0.key == pdf.key }
                         self?.allPdfModels.removeAll { $0.key == pdf.key }
+                        self?.loadFolders()
                     }
                 })
                 .store(in: &cancellables)

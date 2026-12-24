@@ -25,8 +25,7 @@ class SubscriptionPlanViewModel: ObservableObject {
         
         subscriptionManager.$isPremium
             .receive(on: DispatchQueue.main)
-            .assign(to: \.isPremium, on: self)
-            .store(in: &cancellables)
+            .assign(to: &$isPremium)
         
         // Sync plan display name
         subscriptionManager.objectWillChange

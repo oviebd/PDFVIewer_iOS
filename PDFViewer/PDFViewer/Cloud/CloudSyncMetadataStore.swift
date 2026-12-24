@@ -47,7 +47,7 @@ extension PDFLocalDataStore: CloudSyncMetadataProviding {
             entity.setValue(syncState, forKey: "syncState")
             entity.setValue(remoteUpdatedAt, forKey: "remoteUpdatedAt")
 
-            if context.hasChanges { try context.save() }
+            if context.hasChanges { try context.saveOrRollback() }
             return true
         }
     }

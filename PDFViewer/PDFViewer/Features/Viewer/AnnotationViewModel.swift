@@ -45,13 +45,11 @@ class AnnotationViewModel: ObservableObject {
     private func setupBindings() {
         actions.$canUndo
             .receive(on: RunLoop.main)
-            .assign(to: \.canUndo, on: self)
-            .store(in: &cancellables)
+            .assign(to: &$canUndo)
 
         actions.$canRedo
             .receive(on: RunLoop.main)
-            .assign(to: \.canRedo, on: self)
-            .store(in: &cancellables)
+            .assign(to: &$canRedo)
             
         actions.onAnnotationEditFinished = { [weak self] in
              self?.autoSaveAnnotations()

@@ -63,6 +63,10 @@ final class PDFImportViewModel: ObservableObject {
         isCancelled = true
         isImporting = false
         currentlyImportingItem = nil
+        // Files imported before the cancel are already saved, so the library must show them.
+        if !importedModels.isEmpty {
+            onCompletion?(importedModels)
+        }
     }
     
     var successCount: Int {
@@ -102,13 +106,11 @@ final class PDFImportViewModel: ObservableObject {
             return
         }
         
+        let item = importItems[index]
+
         // Use a background queue for heavy lifting but process one at a time
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             guard let self = self else { return }
-            
-            if self.isCancelled { return }
-            
-            let item = self.importItems[index]
             
             // 1. Resolve filename if not already resolved
             let fileName = self.resolveFileNameSafely(from: item.bookmarkData.data) ?? "PDF File"
@@ -140,19 +142,25 @@ final class PDFImportViewModel: ObservableObject {
             
             // 4. Save to repository
             DispatchQueue.main.async {
+                if self.isCancelled { return }
+                guard model.urlPath != nil else {
+                    self.updateStatus(index: index, status: .failed(AppStrings.Import.unreadable))
+                    self.importNextWithDelay(index: index + 1)
+                    return
+                }
                 self.repository.insert(pdfDatas: [model])
                     .receive(on: DispatchQueue.main)
                     .sink(receiveCompletion: { [weak self] completion in
-                        if self?.isCancelled == true { return }
                         if case let .failure(error) = completion {
                             self?.updateStatus(index: index, status: .failed(error.localizedDescription))
                             self?.importNextWithDelay(index: index + 1)
                         }
                     }, receiveValue: { [weak self] success in
-                        if self?.isCancelled == true { return }
                         if success {
                             self?.importedModels.append(model)
                             self?.updateStatus(index: index, status: .success)
+                            // This save was already running when the user cancelled.
+                            if self?.isCancelled == true { self?.onCompletion?([model]) }
                         } else {
                             self?.updateStatus(index: index, status: .failed("Database insertion failed"))
                         }

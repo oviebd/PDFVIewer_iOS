@@ -21,6 +21,7 @@ struct AppPrimaryButton: View {
             HStack(spacing: AppSpacing.xs) {
                 if let icon {
                     Image(systemName: icon)
+                        .foregroundColor(AppColors.onPrimary)
                 }
                 Text(title)
                     .primaryButtonLabelStyle()

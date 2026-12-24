@@ -74,8 +74,9 @@ extension PDFModelData {
         thumbImage = page?.thumbnail(of: CGSize(width: 100, height: 140), for: .cropBox)
         totalPageCount = document.pageCount
         author = document.documentAttributes?[PDFDocumentAttribute.authorAttribute] as? String ?? "Unknown"
-        title = document.documentAttributes?[PDFDocumentAttribute.titleAttribute] as? String ?? url.lastPathComponent
-
+        let metadataTitle = (document.documentAttributes?[PDFDocumentAttribute.titleAttribute] as? String)?
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        title = metadataTitle.isEmpty ? url.lastPathComponent : metadataTitle
     }
     
     func resolveSecureURL() -> URL? {

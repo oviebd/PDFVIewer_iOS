@@ -102,6 +102,7 @@ enum AppStrings {
         static let unknownFile = "Unknown file"
         static let pages = "Pages"
         static let opened = "Opened"
+        static let justNow = "just now"
         static let noData = "No data"
         
         static func pageCount(_ count: Int) -> String {
@@ -199,6 +200,7 @@ enum AppStrings {
         static let complete = "Import Complete"
         static let cancelled = "Import Cancelled"
         static let alreadyInLibrary = "Already in Library"
+        static let unreadable = "This file couldn't be opened as a PDF."
         static let waiting = "Waiting..."
         static let success = "Success"
         
@@ -284,6 +286,7 @@ enum AppStrings {
         static let premiumUnlockSubtitle = "Unlimited PDFs, folders, and premium tools"
         static let restoring = "Restoring…"
         static let restoreSuccess = "Purchases restored successfully."
+        static let restoreNothingFound = "No previous purchases were found for this Apple Account."
         static let restoreError = "Could not restore purchases. Please try again."
         static let renewsOn = "Renews on"
         static let expiresOn = "Expires on"

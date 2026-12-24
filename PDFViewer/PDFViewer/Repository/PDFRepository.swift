@@ -55,12 +55,12 @@ final class PDFLocalRepositoryImpl: PDFRepositoryProtocol {
     }
 
     func getSingleData(pdfKey: String) -> AnyPublisher<PDFModelData, any Error> {
-        store.filter(parameters: ["key": pdfKey])
-            .tryMap { entities in
-                guard let singleEntity = entities.first else {
+        store.retrieve(key: pdfKey)
+            .tryMap { model in
+                guard let model else {
                     throw NSError(domain: "Repository", code: 404, userInfo: [NSLocalizedDescriptionKey: "PDF Item not found"])
                 }
-                return singleEntity.toCoreDataModel().toPDfModelData()
+                return model.toPDfModelData()
             }
             .eraseToAnyPublisher()
     }

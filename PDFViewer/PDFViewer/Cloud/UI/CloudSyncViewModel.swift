@@ -29,7 +29,8 @@ final class CloudSyncViewModel: ObservableObject {
 
     init(coordinator: CloudSyncCoordinator) {
         self.coordinator = coordinator
-        self.isAvailable = coordinator.isAvailable()
+        // Fast sign-in check only; resolving the container blocks, see `refresh()`.
+        self.isAvailable = CloudAvailabilityService.shared.isAvailable
         self.isPremium = SubscriptionManager.shared.isCloudBackupAllowed
 
         SubscriptionManager.shared.$isPremium
@@ -43,14 +44,27 @@ final class CloudSyncViewModel: ObservableObject {
     // MARK: - Loading
 
     func refresh() {
-        isAvailable = coordinator.isAvailable()
-        guard isPremium, isAvailable else {
+        guard isPremium else {
             remoteItems = []
             return
         }
 
         isLoading = true
         errorMessage = nil
+
+        DispatchQueue.global(qos: .userInitiated).async { [weak self, coordinator] in
+            let available = coordinator.isAvailable()
+            DispatchQueue.main.async { self?.loadRemoteItems(available: available) }
+        }
+    }
+
+    private func loadRemoteItems(available: Bool) {
+        isAvailable = available
+        guard available else {
+            remoteItems = []
+            isLoading = false
+            return
+        }
 
         Publishers.Zip(coordinator.listRemote(), coordinator.cloudStates())
             .receive(on: DispatchQueue.main)

@@ -33,6 +33,7 @@ struct PhoneLibraryView: View {
             libraryBody
                 .background(AppColors.background.ignoresSafeArea())
                 .hiddenNavigationChrome()
+                .onAppear { viewModel.refreshList() } // also runs when returning from the viewer
                 .navigationDestination(for: PDFNavigationRoute.self) { route in
                     switch route {
                     case let .viewer(pdf):

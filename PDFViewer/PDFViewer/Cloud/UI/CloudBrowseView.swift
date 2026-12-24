@@ -231,7 +231,7 @@ private struct CloudBrowseRow: View {
 extension CloudSyncCoordinator {
     @MainActor
     static func makeDefault() -> CloudSyncCoordinator {
-        let store = try! PDFLocalDataStore()
+        let store = PDFLocalDataStore.shared
         let repository = PDFLocalRepositoryImpl(store: store)
         let cloudRepository = CloudPDFRepository(documentsURLProvider: {
             CloudAvailabilityService.shared.currentDocumentsURL()

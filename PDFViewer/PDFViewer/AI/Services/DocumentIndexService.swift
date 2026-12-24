@@ -23,7 +23,7 @@ final class DocumentIndexService: DocumentIndexServiceProtocol {
     private var activeTasks: [String: Task<Void, Never>] = [:]
     private let storeProvider: () throws -> PDFLocalDataStore
 
-    init(storeProvider: @escaping () throws -> PDFLocalDataStore = { try PDFLocalDataStore() }) {
+    init(storeProvider: @escaping () throws -> PDFLocalDataStore = { PDFLocalDataStore.shared }) {
         self.storeProvider = storeProvider
     }
 

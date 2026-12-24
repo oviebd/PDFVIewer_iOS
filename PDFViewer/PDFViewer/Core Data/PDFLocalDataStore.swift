@@ -21,6 +21,12 @@ class PDFLocalDataStore {
     static let modelName = "PDFDataContainer"
     static let model = NSManagedObjectModel(name: modelName, in: Bundle(for: PDFLocalDataStore.self))
 
+    /// The app's single store. Opening a second container on the same file gives each
+    /// screen its own stale copy of the data and conflicting saves.
+    static let shared: PDFLocalDataStore = {
+        do { return try PDFLocalDataStore() } catch { fatalError("Could not open the library: \(error)") }
+    }()
+
     private let container: NSPersistentContainer
     let context: NSManagedObjectContext
 
@@ -49,24 +55,19 @@ class PDFLocalDataStore {
     func insert(pdfDatas: [PDFCoreDataModel]) -> AnyPublisher<Bool, Error> {
         perform { context in
             let fetchRequest: NSFetchRequest<PDFEntity> = PDFEntity.fetchRequest()
-            let existingKeys = try context.fetch(fetchRequest).compactMap(\.key)
+            var knownKeys = Set(try context.fetch(fetchRequest).compactMap(\.key))
 
-            let newPDFs = pdfDatas.filter { !existingKeys.contains($0.key) }
+            let newPDFs = pdfDatas.filter { knownKeys.insert($0.key).inserted }
             newPDFs.forEach { model in
                 let entity = PDFEntity(context: context)
                 entity.key = model.key
                 entity.bookmarkData = model.bookmarkData
                 entity.isFavourite = model.isFavourite
                 entity.annotationData = model.annotationdata
-                entity.lastOpenedPage = Int16(model.lastOpenedPage)
+                entity.lastOpenedPage = Int16(clamping: model.lastOpenedPage)
                 entity.lastOpenTime = model.lastOpenTime
             }
-            do {
-                try context.save()
-                return true
-            }catch{
-                return false
-            }
+            return (try? context.saveOrRollback()) != nil
         }
     }
 
@@ -80,33 +81,50 @@ class PDFLocalDataStore {
         }
     }
 
-    func update(updatedData: PDFCoreDataModel) -> AnyPublisher<PDFCoreDataModel, Error> {
-        filter(parameters: ["key": updatedData.key])
-            .tryMap { [weak self] entities in
-                guard let self,  let singleEntity = entities.first else { throw NSError(domain: "UpdateError", code: 404) }
-               
-                singleEntity.convertFromCoreDataModel(coreData: updatedData)
+    func retrieve(key: String) -> AnyPublisher<PDFCoreDataModel?, Error> {
+        perform { context in
+            try Self.pdfEntity(key: key, in: context)?.toCoreDataModel()
+        }
+    }
 
-                do {
-                    try context.save()
-                    return updatedData
-                }catch{
-                    throw error
+    func update(updatedData: PDFCoreDataModel) -> AnyPublisher<PDFCoreDataModel, Error> {
+        perform { context in
+            guard let entity = try Self.pdfEntity(key: updatedData.key, in: context) else {
+                throw NSError(domain: "UpdateError", code: 404)
+            }
+            entity.convertFromCoreDataModel(coreData: updatedData)
+            try context.saveOrRollback()
+            return updatedData
+        }
+    }
+
+    /// Deletes the document together with its AI index and its folder memberships.
+    func delete(pdfKey: String) -> AnyPublisher<Bool, Error> {
+        perform { context in
+            guard let entity = try Self.pdfEntity(key: pdfKey, in: context) else {
+                throw NSError(domain: "DeleteError", code: 404)
+            }
+            context.delete(entity)
+            try self.deleteAIIndexSync(documentID: pdfKey, in: context)
+
+            let folderRequest: NSFetchRequest<FolderEntity> = FolderEntity.fetchRequest()
+            for folder in try context.fetch(folderRequest) {
+                let ids = FolderCoreDataModel.parsePdfIds(folder.pdfIds)
+                if ids.contains(pdfKey) {
+                    folder.pdfIds = ids.filter { $0 != pdfKey }.joined(separator: ",")
                 }
             }
-            .eraseToAnyPublisher()
+
+            try context.saveOrRollback()
+            return true
+        }
     }
-//
-    func delete(pdfKey: String) -> AnyPublisher<Bool, Error> {
-        filter(parameters: ["key": pdfKey])
-            .tryMap { [weak self] entities in
-                guard let self, let object = entities.first else { throw NSError(domain: "DeleteError", code: 404) }
-                context.delete(object)
-                try deleteAIIndexSync(documentID: pdfKey, in: context)
-                try self.context.save()
-                return true
-            }
-            .eraseToAnyPublisher()
+
+    private static func pdfEntity(key: String, in context: NSManagedObjectContext) throws -> PDFEntity? {
+        let request: NSFetchRequest<PDFEntity> = PDFEntity.fetchRequest()
+        request.predicate = NSPredicate(format: "key == %@", key)
+        request.fetchLimit = 1
+        return try context.fetch(request).first
     }
 
     private func deleteAIIndexSync(documentID: String, in context: NSManagedObjectContext) throws {
@@ -127,12 +145,7 @@ class PDFLocalDataStore {
                 let entity = FolderEntity(context: context)
                 entity.convertFromCoreDataModel(coreData: model)
             }
-            do {
-                try context.save()
-                return true
-            } catch {
-                return false
-            }
+            return (try? context.saveOrRollback()) != nil
         }
     }
 
@@ -145,49 +158,32 @@ class PDFLocalDataStore {
     }
 
     func updateFolder(updatedData: FolderCoreDataModel) -> AnyPublisher<FolderCoreDataModel, Error> {
-        filterFolders(parameters: ["id": updatedData.id])
-            .tryMap { [weak self] entities in
-                guard let self, let singleEntity = entities.first else { throw NSError(domain: "UpdateError", code: 404) }
-                singleEntity.convertFromCoreDataModel(coreData: updatedData)
-                try context.save()
-                return updatedData
+        perform { context in
+            guard let entity = try Self.folderEntity(id: updatedData.id, in: context) else {
+                throw NSError(domain: "UpdateError", code: 404)
             }
-            .eraseToAnyPublisher()
+            entity.convertFromCoreDataModel(coreData: updatedData)
+            try context.saveOrRollback()
+            return updatedData
+        }
     }
 
     func deleteFolder(folderId: String) -> AnyPublisher<Bool, Error> {
-        filterFolders(parameters: ["id": folderId])
-            .tryMap { [weak self] entities in
-                guard let self, let object = entities.first else { throw NSError(domain: "DeleteError", code: 404) }
-                context.delete(object)
-                try context.save()
-                return true
-            }
-            .eraseToAnyPublisher()
-    }
-
-    func filterFolders(parameters: [String: Any]) -> AnyPublisher<[FolderEntity], Error> {
         perform { context in
-            let request: NSFetchRequest<FolderEntity> = FolderEntity.fetchRequest()
-            let predicates = parameters.map { NSPredicate(format: "%K == %@", $0.key, $0.value as! CVarArg) }
-            request.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: predicates)
-            let results = try context.fetch(request)
-            return results
+            guard let entity = try Self.folderEntity(id: folderId, in: context) else {
+                throw NSError(domain: "DeleteError", code: 404)
+            }
+            context.delete(entity)
+            try context.saveOrRollback()
+            return true
         }
     }
 
-    func filter(parameters: [String: Any]) -> AnyPublisher<[PDFEntity], Error> {
-        perform { context in
-            let request: NSFetchRequest<PDFEntity> = PDFEntity.fetchRequest()
-            let predicates = parameters.map { NSPredicate(format: "%K == %@", $0.key, $0.value as! CVarArg) }
-            request.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: predicates)
-            request.fetchLimit = 1
-            let results = try context.fetch(request)
-            if results.isEmpty {
-                print("⚠️ DB Filter: No results for \(parameters)")
-            }
-            return results
-        }
+    private static func folderEntity(id: String, in context: NSManagedObjectContext) throws -> FolderEntity? {
+        let request: NSFetchRequest<FolderEntity> = FolderEntity.fetchRequest()
+        request.predicate = NSPredicate(format: "id == %@", id)
+        request.fetchLimit = 1
+        return try context.fetch(request).first
     }
 
 //    func deleteAllRecordsBatch(for entityName: String) {
@@ -218,6 +214,8 @@ class PDFLocalDataStore {
 
     // MARK: - Private Helpers
 
+    /// Runs the whole action on the context's queue. The work starts immediately and
+    /// finishes even if the caller drops its subscription (e.g. a screen being closed).
     private func perform<T>(_ action: @escaping (NSManagedObjectContext) throws -> T) -> AnyPublisher<T, Error> {
         Future { [weak self] promise in
             guard let self = self else {
@@ -240,6 +238,18 @@ class PDFLocalDataStore {
     private func whereIsMySQLite() {
         if let path = NSPersistentContainer.defaultDirectoryURL().path.removingPercentEncoding {
             debugPrint("DB Location: \(path)")
+        }
+    }
+}
+
+extension NSManagedObjectContext {
+    /// Without the rollback, one rejected object stays pending and fails every later save.
+    func saveOrRollback() throws {
+        do {
+            try save()
+        } catch {
+            rollback()
+            throw error
         }
     }
 }

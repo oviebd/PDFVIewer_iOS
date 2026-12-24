@@ -41,8 +41,12 @@ class PDFKitViewActions: ObservableObject {
         coordinator?.loadAnnotations(from: data, for: url)
     }
     
-    func setZoomScale(scaleFactor: CGFloat) {
-        coordinator?.setZoomSscale(scaleFactor: scaleFactor)
+    func savePendingChanges() {
+        coordinator?.savePendingChanges()
+    }
+
+    func zoom(by factor: CGFloat) {
+        coordinator?.zoom(by: factor)
     }
 
     func goPage(pageNumber: Int) {
@@ -182,6 +186,10 @@ struct PDFKitView: UIViewRepresentable {
         context.coordinator.updateTool(mode)
     }
 
+    static func dismantleUIView(_ uiView: UIView, coordinator: Coordinator) {
+        coordinator.tearDown()
+    }
+
     // MARK: - Coordinator Keeps Objects Alive
 
     class Coordinator: NSObject, PKCanvasViewDelegate, UIGestureRecognizerDelegate {
@@ -199,7 +207,7 @@ struct PDFKitView: UIViewRepresentable {
         private let pdfSaveQueue = DispatchQueue(label: "com.yourapp.pdfSaveQueue")
         private let annotationUndoManager = UndoManager()
         var lastAutoScales: Bool?
-
+        private var hasUnsavedChanges = false
 
         init(actions: PDFKitViewActions) {
             self.actions = actions
@@ -428,6 +436,7 @@ struct PDFKitView: UIViewRepresentable {
             if let index = canvasViews.first(where: { $0.value === canvasView })?.key, let url = pdfURL {
                  annotationManager.updateCache(for: index, canvasView: canvasView, pdfURL: url)
             }
+            hasUnsavedChanges = true
             updateUndoRedoStates()
             actions?.notifyAnnotationEditingFinished()
         }
@@ -443,10 +452,12 @@ struct PDFKitView: UIViewRepresentable {
         private func refreshCanvasesFromCache() {
             guard let url = pdfURL else { return }
             for (pageIndex, canvasView) in canvasViews {
-                if let drawing = annotationManager.getDrawing(for: pageIndex, pdfURL: url) {
-                    canvasView.drawing = drawing
-                }
+                canvasView.drawing = annotationManager.getDrawing(for: pageIndex, pdfURL: url) ?? PKDrawing()
             }
+        }
+
+        func savePendingChanges() {
+            if hasUnsavedChanges { saveToDB() }
         }
 
         func saveToDB(completion: ((Bool) -> Void)? = nil) {
@@ -455,6 +466,8 @@ struct PDFKitView: UIViewRepresentable {
                 return
             }
             
+            hasUnsavedChanges = false
+
             // Sync active views to cache first
             annotationManager.syncViewsToCache(canvasViews: canvasViews, pdfURL: url)
             
@@ -483,8 +496,13 @@ struct PDFKitView: UIViewRepresentable {
             completion(savedURL)
         }
 
-        func setZoomSscale(scaleFactor: CGFloat) {
-            pdfView?.scaleFactor = scaleFactor
+        /// Zooms relative to what is on screen. The fit scale differs per device and page size,
+        /// so absolute steps from 1.0 jumped, or even went the wrong way.
+        func zoom(by factor: CGFloat) {
+            guard let pdfView else { return }
+            let fit = pdfView.scaleFactorForSizeToFit
+            let range = min(fit, 1) * 0.5 ... max(fit, 1) * 5
+            pdfView.scaleFactor = min(max(pdfView.scaleFactor * factor, range.lowerBound), range.upperBound)
         }
 
         func goToPage(_ number: Int) {
@@ -564,16 +582,17 @@ struct PDFKitView: UIViewRepresentable {
             }
         }
 
-        deinit {
+        /// Must be called when the view goes away: the display link retains this object,
+        /// so `deinit` alone would never run.
+        func tearDown() {
+            savePendingChanges()
             stopDisplayLink()
             timerPublisher?.cancel()
             NotificationCenter.default.removeObserver(self)
-            
-            // Final sync on close
-            if let url = pdfURL {
-                annotationManager.syncViewsToCache(canvasViews: canvasViews, pdfURL: url)
-                actions?.onAnnotationEditFinished?()
-            }
+        }
+
+        deinit {
+            NotificationCenter.default.removeObserver(self)
         }
     }
 }

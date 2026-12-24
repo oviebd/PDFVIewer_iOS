@@ -21,10 +21,10 @@ extension DocumentChunkEntity {
     func update(from chunk: DocumentChunk) {
         chunkID = chunk.id.uuidString
         documentKey = chunk.documentID
-        pageNumber = Int16(chunk.pageNumber)
+        pageNumber = Int16(clamping: chunk.pageNumber)
         text = chunk.text
         section = chunk.section
-        chunkIndex = Int16(chunk.chunkIndex)
+        chunkIndex = Int16(clamping: chunk.chunkIndex)
     }
 }
 
@@ -64,12 +64,12 @@ extension PDFLocalDataStore {
                     let indexEntity = try self.context.fetch(indexRequest).first ?? DocumentAIIndexEntity(context: self.context)
                     indexEntity.documentKey = documentID
                     indexEntity.fingerprint = fingerprint
-                    indexEntity.pageCount = Int16(Set(chunks.map(\.pageNumber)).count)
-                    indexEntity.indexedPageCount = Int16(Set(chunks.map(\.pageNumber)).count)
+                    indexEntity.pageCount = Int16(clamping: Set(chunks.map(\.pageNumber)).count)
+                    indexEntity.indexedPageCount = Int16(clamping: Set(chunks.map(\.pageNumber)).count)
                     indexEntity.isComplete = true
                     indexEntity.updatedAt = Date()
 
-                    try self.context.save()
+                    try self.context.saveOrRollback()
                     continuation.resume()
                 } catch {
                     continuation.resume(throwing: error)
@@ -124,7 +124,7 @@ extension PDFLocalDataStore {
                     indexRequest.predicate = NSPredicate(format: "documentKey == %@", documentID)
                     try self.context.fetch(indexRequest).forEach { self.context.delete($0) }
 
-                    try self.context.save()
+                    try self.context.saveOrRollback()
                     continuation.resume()
                 } catch {
                     continuation.resume(throwing: error)

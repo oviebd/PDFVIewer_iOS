@@ -63,12 +63,18 @@ struct PadLibrarySplitView: View {
             showMultiDeleteConfirmation: $showMultiDeleteConfirmation,
             uploadSelectedToCloud: uploadSelectedToCloud
         )
+        .onChange(of: viewModel.allPdfModels) { models in
+            if let selectedPDF, !models.contains(selectedPDF) {
+                self.selectedPDF = nil // the open document was deleted
+            }
+        }
     }
 
     @ViewBuilder
     private var detailPane: some View {
         if let pdf = selectedPDF {
             PDFViewerView(pdfFile: pdf, showsBackButton: false)
+                .id(pdf.key) // a new viewer (and view model) per document
         } else {
             LibraryDetailPlaceholder()
         }
@@ -80,9 +86,7 @@ struct PadLibrarySplitView: View {
             cloudSyncVM: cloudSyncVM,
             layoutMode: layoutMode,
             activePDFKey: selectedPDF?.key,
-            onSelect: { pdf in
-                selectedPDF = pdf
-            },
+            onSelect: open,
             onMove: { pdf in
                 pdfToMove = pdf
                 showMoveToFolderSheet = true
@@ -95,11 +99,14 @@ struct PadLibrarySplitView: View {
             onFavoriteRestricted: {
                 subscriptionVM.showPremiumAlert(message: subscriptionVM.favoriteRestrictedMessage)
             },
-            onResumeLastOpened: { pdf in
-                selectedPDF = pdf
-            }
+            onResumeLastOpened: open
         )
         .animation(AppAnimations.smoothSpring, value: layoutModeRaw)
+    }
+
+    private func open(_ pdf: PDFModelData) {
+        selectedPDF = pdf
+        viewModel.markOpened(pdf)
     }
 
     private func handleCreateFolder() {

@@ -18,8 +18,7 @@ struct PDFViewerView: View {
     let showsBackButton: Bool
 
     init(pdfFile: PDFModelData, showsBackButton: Bool = true) {
-        let store = try? PDFLocalDataStore()
-        let repo = PDFLocalRepositoryImpl(store: store!)
+        let repo = PDFLocalRepositoryImpl(store: .shared)
 
         _viewModel = StateObject(wrappedValue: PDFViewerViewModel(pdfFile: pdfFile, repository: repo))
         self.showsBackButton = showsBackButton
@@ -79,6 +78,9 @@ struct PDFViewerView: View {
         .onDisappear {
             viewModel.unloadPdfData()
             drawingToolManager.selectePdfdSetting = .noneData()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)) { _ in
+            viewModel.saveAnnotations()
         }
         .hiddenNavigationChrome()
 
@@ -141,7 +143,8 @@ extension PDFViewerView {
                     mode: $viewModel.annotationViewModel.annotationSettingData,
                     actions: viewModel.actions
                 )
-                .ignoresSafeArea()
+                // Vertical only: on iPad the sidebar is a horizontal safe area and would cover the page.
+                .ignoresSafeArea(edges: .vertical)
                 .onTapGesture {
                     if viewModel.annotationViewModel.annotationSettingData.annotationTool == .none {
                         withAnimation {

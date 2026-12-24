@@ -10,8 +10,8 @@ import SwiftUI
 enum LibraryScreenFactory {
     @MainActor
     static func makeViewModels() -> (PDFListViewModel, SubscriptionPlanViewModel, CloudSyncViewModel) {
-        let store = try? PDFLocalDataStore()
-        let repo = PDFLocalRepositoryImpl(store: store!)
+        let store = PDFLocalDataStore.shared
+        let repo = PDFLocalRepositoryImpl(store: store)
 
         let listVM = PDFListViewModel(repository: repo)
         listVM.cloudMetadataStore = store
@@ -22,7 +22,7 @@ enum LibraryScreenFactory {
         let coordinator = CloudSyncCoordinator(
             cloudRepository: cloudRepository,
             localRepository: repo,
-            metadataStore: store!
+            metadataStore: store
         )
 
         return (listVM, SubscriptionPlanViewModel(), CloudSyncViewModel(coordinator: coordinator))

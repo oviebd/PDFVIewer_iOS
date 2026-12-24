@@ -138,6 +138,8 @@ struct PDFListItemView: View {
 
 extension Date {
     func timeAgoDisplay() -> String {
+        // The formatter would say "in 0 seconds" for something opened this moment.
+        if Date().timeIntervalSince(self) < 60 { return AppStrings.PDFInfo.justNow }
         let formatter = RelativeDateTimeFormatter()
         formatter.unitsStyle = .full
         return formatter.localizedString(for: self, relativeTo: Date())

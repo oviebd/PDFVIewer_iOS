@@ -13,7 +13,6 @@ class PDFViewerViewModel: ObservableObject {
     @Published var pdfData: PDFModelData
     @Published var currentPDF: URL?
     @Published var annotationViewModel: AnnotationViewModel
-    @Published var zoomScale: CGFloat = 1.0
     @Published var readingMode: ReadingMode = .normal
     @Published var showControls = true
     @Published var showBrightnessControls = false
@@ -92,7 +91,13 @@ class PDFViewerViewModel: ObservableObject {
         debugPrint("U>> Deinit PdfViewerViewModel")
     }
     
+    /// Writes pending strokes now instead of waiting for the autosave delay.
+    func saveAnnotations() {
+        actions.savePendingChanges()
+    }
+
     func unloadPdfData(){
+        saveAnnotations()
         saveLastOpenedPageNumberInDb(isFinal: true)
         indexService.cancelIndexing(documentID: pdfData.key)
         indexingTask?.cancel()
@@ -106,14 +111,14 @@ class PDFViewerViewModel: ObservableObject {
         self.readingMode = readingMode
     }
 
+    private static let zoomStep: CGFloat = 1.25
+
     func zoomIn() {
-        zoomScale = min(zoomScale + 0.2, 5.0)
-        actions.setZoomScale(scaleFactor: zoomScale)
+        actions.zoom(by: Self.zoomStep)
     }
 
     func zoomOut() {
-        zoomScale = max(zoomScale - 0.2, 0.5)
-        actions.setZoomScale(scaleFactor: zoomScale)
+        actions.zoom(by: 1 / Self.zoomStep)
     }
 
     func getBrightnessOpacity() -> CGFloat {

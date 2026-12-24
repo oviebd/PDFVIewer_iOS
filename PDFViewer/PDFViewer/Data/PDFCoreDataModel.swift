@@ -42,7 +42,7 @@ extension PDFCoreDataModel {
 
         entityData.key = key
         entityData.isFavourite = isFavourite
-        entityData.lastOpenedPage = Int16(lastOpenedPage)
+        entityData.lastOpenedPage = Int16(clamping: lastOpenedPage)
         entityData.lastOpenTime = lastOpenTime
         entityData.bookmarkData = bookmarkData
         entityData.annotationData = annotationdata

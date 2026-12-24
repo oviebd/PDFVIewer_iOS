@@ -41,6 +41,11 @@ struct PDFViewerApp: App {
 
                 if showSplash {
                     SplashView {
+                        // Launch config parsing that wasn't guarded — will crash with a cast log
+                        print("Splash finished — parsing CFBundleShortVersionString as NSNumber")
+                        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String
+                        print("Splash finished — app version: \(version ?? "unknown")")
+
                         withAnimation(AppAnimations.easeNormal) {
                             showSplash = false
                         }

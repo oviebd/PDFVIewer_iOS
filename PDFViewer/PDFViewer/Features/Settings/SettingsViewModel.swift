@@ -21,8 +21,7 @@ final class SettingsViewModel: ObservableObject {
 
         subscriptionManager.$isPremium
             .receive(on: DispatchQueue.main)
-            .assign(to: \.isPremium, on: self)
-            .store(in: &cancellables)
+            .assign(to: &$isPremium)
 
         subscriptionManager.objectWillChange
             .receive(on: DispatchQueue.main)
@@ -64,11 +63,12 @@ final class SettingsViewModel: ObservableObject {
         isRestoring = true
         Task {
             do {
-                _ = try await PurchaseManager.shared.restorePurchases()
-                alertTitle = AppStrings.Navigation.ok
-                alertMessage = AppStrings.Settings.restoreSuccess
+                let info = try await PurchaseManager.shared.restorePurchases()
+                let hasPremium = info.entitlements[RevenueCatConfig.entitlementId]?.isActive == true
+                alertTitle = AppStrings.Settings.restorePurchases
+                alertMessage = hasPremium ? AppStrings.Settings.restoreSuccess : AppStrings.Settings.restoreNothingFound
             } catch {
-                alertTitle = AppStrings.Navigation.ok
+                alertTitle = AppStrings.Settings.restorePurchases
                 alertMessage = AppStrings.Settings.restoreError
             }
             isRestoring = false

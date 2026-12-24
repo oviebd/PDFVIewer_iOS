@@ -15,7 +15,8 @@ class PDFAnnotationManager {
     static var annotationsCache: [String: [Int: Data]] = [:]
 
     private func getCacheKey(for url: URL) -> String {
-        return url.lastPathComponent
+        // Full path: two documents can share a file name in different folders.
+        return url.standardizedFileURL.path
     }
 
     // MARK: - Annotation Persistence (Core Data)

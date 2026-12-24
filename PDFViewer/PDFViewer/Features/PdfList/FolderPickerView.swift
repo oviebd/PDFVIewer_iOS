@@ -65,18 +65,15 @@ struct DocumentPickerRepresentable: UIViewControllerRepresentable {
                 } else {
                     print("Could not access security scoped resource.")
                 }
-                
+            }
+
+            if !bookMarks.isEmpty {
                 parent.onPick(bookMarks)
-                
-                //            for url in urls {
-                //                _ = url.startAccessingSecurityScopedResource()
-                //            }
-                // parent.onPick(urls)
             }
-            
-            func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
-                print("Picker was cancelled.")
-            }
+        }
+
+        func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+            print("Picker was cancelled.")
         }
     }
 }
