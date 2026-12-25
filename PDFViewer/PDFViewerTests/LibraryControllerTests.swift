@@ -181,6 +181,64 @@ final class LibraryControllerTests: XCTestCase {
         XCTAssertEqual(controller.openDocument, located)
     }
 
+    // MARK: - Free limit
+
+    func test_free_importsOnlyTheFirstFive_thenExplains() throws {
+        try importAndFinish(files(1 ... 8))
+        XCTAssertEqual(Set(library.allPdfModels.map(\.key)), Set((1 ... 5).map { "New \($0)" }))
+        XCTAssertFalse(controller.plan.isShowingPremiumAlert, "Not while the import sheet is up")
+
+        controller.importSheetClosed()
+        XCTAssertTrue(controller.plan.isShowingPremiumAlert)
+        XCTAssertEqual(controller.plan.premiumAlertMessage, AppStrings.Premium.pdfsLeftOutMessage(3))
+    }
+
+    func test_free_countsWhatIsAlreadyInTheLibrary_butNotDuplicates() throws {
+        try seed([("A", nil), ("B", nil), ("C", nil)])
+        let duplicate = BookmarkDataClass(data: try makePDF("A").bookmarkData(), key: "A")
+        controller.importFiles([duplicate] + (try files(1 ... 3)))
+        XCTAssertEqual(library.importViewModel?.importItems.map(\.bookmarkData.key), ["A", "New 1", "New 2"])
+    }
+
+    func test_free_exactlyFive_showsNoPremiumMessage() throws {
+        controller.importFiles(try files(1 ... 5))
+        XCTAssertEqual(library.importViewModel?.totalCount, 5)
+        controller.importSheetClosed()
+        XCTAssertFalse(controller.plan.isShowingPremiumAlert)
+    }
+
+    func test_free_fullLibrary_explainsWithoutImporting() throws {
+        try seed(["A", "B", "C", "D", "E"].map { ($0, nil) })
+        controller.startImport()
+        XCTAssertFalse(controller.isPickingFiles)
+        XCTAssertTrue(controller.plan.isShowingPremiumAlert)
+
+        controller.plan.isShowingPremiumAlert = false
+        controller.importFiles(try files(1 ... 1))
+        XCTAssertNil(library.importViewModel)
+        XCTAssertTrue(controller.plan.isShowingPremiumAlert)
+    }
+
+    func test_premium_importsEverything() throws {
+        RunLoop.main.run(until: Date().addingTimeInterval(0.05)) // the plan's first value has arrived
+        controller.plan.isPremium = true
+        controller.importFiles(try files(1 ... 8))
+        XCTAssertEqual(library.importViewModel?.totalCount, 8)
+        controller.importSheetClosed()
+        XCTAssertFalse(controller.plan.isShowingPremiumAlert)
+    }
+
+    private func files(_ numbers: ClosedRange<Int>) throws -> [BookmarkDataClass] {
+        try numbers.map { BookmarkDataClass(data: try makePDF("New \($0)").bookmarkData(), key: "New \($0)") }
+    }
+
+    private func importAndFinish(_ files: [BookmarkDataClass]) throws {
+        controller.importFiles(files)
+        let viewModel = try XCTUnwrap(library.importViewModel)
+        viewModel.startImport()
+        waitUntil { viewModel.isCompleted }
+    }
+
     // MARK: - Dropped files
 
     func test_droppedCopy_isReusedForTheSameFile_andDeletedWithTheDocument() throws {

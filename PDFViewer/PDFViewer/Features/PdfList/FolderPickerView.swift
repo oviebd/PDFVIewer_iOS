@@ -47,6 +47,8 @@ struct DocumentPickerRepresentable: UIViewControllerRepresentable {
         func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
             var bookMarks: [BookmarkDataClass] = []
             
+            // The system returns them in no useful order. By name is how Files lists them.
+            let urls = urls.sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
             for url in urls {
                 if url.startAccessingSecurityScopedResource() {
                     defer { url.stopAccessingSecurityScopedResource() }

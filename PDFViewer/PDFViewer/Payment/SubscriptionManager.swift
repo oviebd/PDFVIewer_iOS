@@ -143,7 +143,12 @@ class SubscriptionManager: ObservableObject {
     // MARK: - Helper Checks
 
     func canImportPDF(currentCount: Int) -> Bool {
-        return currentCount < maxPDFImportsAllowed
+        return remainingPDFs(currentCount: currentCount) > 0
+    }
+
+    /// How many more PDFs fit in the library.
+    func remainingPDFs(currentCount: Int) -> Int {
+        return max(0, maxPDFImportsAllowed - currentCount)
     }
 
     func canCreateFolder(currentCount: Int) -> Bool {

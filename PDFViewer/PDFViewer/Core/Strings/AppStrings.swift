@@ -374,6 +374,10 @@ enum AppStrings {
 
         static func pdfLimitTitle(_ limit: Int) -> String { "You’ve used all \(limit) free PDFs" }
         static let pdfLimitMessage = "Premium has no limit. You can also remove a PDF to make room."
+        static func pdfsLeftOutTitle(_ limit: Int) -> String { "Free includes \(limit) PDFs" }
+        static func pdfsLeftOutMessage(_ count: Int) -> String {
+            (count == 1 ? "1 PDF wasn’t added." : "\(count) PDFs weren’t added.") + " Premium has no limit."
+        }
         static let folderLimitTitle = "Free includes one folder"
         static let folderLimitMessage = "Premium gives you as many folders as you like."
         static let exportTitleAlert = "Export is part of Premium"

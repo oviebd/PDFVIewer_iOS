@@ -45,6 +45,8 @@ class SubscriptionPlanViewModel: ObservableObject {
 
     enum Limit {
         case pdfs, folders, export, backup
+        /// Some of the picked PDFs did not fit.
+        case pdfsLeftOut(Int)
     }
 
     /// Says what needs Premium, with a way to get it.
@@ -53,6 +55,9 @@ class SubscriptionPlanViewModel: ObservableObject {
         case .pdfs:
             premiumAlertTitle = AppStrings.Premium.pdfLimitTitle(freePDFs)
             premiumAlertMessage = AppStrings.Premium.pdfLimitMessage
+        case .pdfsLeftOut(let count):
+            premiumAlertTitle = AppStrings.Premium.pdfsLeftOutTitle(freePDFs)
+            premiumAlertMessage = AppStrings.Premium.pdfsLeftOutMessage(count)
         case .folders:
             premiumAlertTitle = AppStrings.Premium.folderLimitTitle
             premiumAlertMessage = AppStrings.Premium.folderLimitMessage
@@ -70,6 +75,10 @@ class SubscriptionPlanViewModel: ObservableObject {
 
     func canImportMorePDFs(currentCount: Int) -> Bool {
         return isPremium || subscriptionManager.canImportPDF(currentCount: currentCount)
+    }
+
+    func remainingPDFs(currentCount: Int) -> Int {
+        return isPremium ? .max : subscriptionManager.remainingPDFs(currentCount: currentCount)
     }
 
     func canCreateMoreFolders(currentCount: Int) -> Bool {

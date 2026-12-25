@@ -28,6 +28,8 @@ final class LibraryController: ObservableObject {
     private(set) var openedFrom: CGRect?
 
     @Published var isPickingFiles = false
+    /// Picked PDFs that did not fit in the free library, reported once the import is over.
+    private var pdfsLeftOut = 0
     @Published var isNamingFolder = false
     @Published var folderName = ""
     @Published private(set) var folderToRename: FolderModelData?
@@ -90,7 +92,38 @@ final class LibraryController: ObservableObject {
     func importFiles(_ files: [BookmarkDataClass]) {
         guard !files.isEmpty else { return }
         path = []
-        library.importPDFsAndForget(urls: files)
+        let allowed = filesThatFit(files)
+        pdfsLeftOut = files.count - allowed.count
+        guard !allowed.isEmpty else {
+            explainPDFsLeftOut()
+            return
+        }
+        library.importPDFsAndForget(urls: allowed)
+    }
+
+    /// The first files there is room for. Files already in the library take no room.
+    private func filesThatFit(_ files: [BookmarkDataClass]) -> [BookmarkDataClass] {
+        var room = plan.remainingPDFs(currentCount: library.allPdfModels.count)
+        var knownKeys = Set(library.allPdfModels.map(\.key))
+        return files.filter { file in
+            if knownKeys.contains(file.key) { return true }
+            guard room > 0 else { return false }
+            room -= 1
+            knownKeys.insert(file.key)
+            return true
+        }
+    }
+
+    /// The import sheet has closed. An alert can't be shown while it is still up.
+    func importSheetClosed() {
+        if library.importViewModel?.isCancelled == true { pdfsLeftOut = 0 }
+        explainPDFsLeftOut()
+    }
+
+    private func explainPDFsLeftOut() {
+        guard pdfsLeftOut > 0 else { return }
+        plan.explain(.pdfsLeftOut(pdfsLeftOut))
+        pdfsLeftOut = 0
     }
 
     /// PDFs dragged in from Files or another app.

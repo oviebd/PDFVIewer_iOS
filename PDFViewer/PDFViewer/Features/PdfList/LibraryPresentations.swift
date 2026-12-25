@@ -27,7 +27,7 @@ private struct LibraryPresentations: ViewModifier {
                 DocumentPickerRepresentable(mode: .file, onPick: controller.importFiles)
                     .ignoresSafeArea()
             }
-            .sheet(isPresented: $library.isShowingImportProgress) {
+            .sheet(isPresented: $library.isShowingImportProgress, onDismiss: controller.importSheetClosed) {
                 if let importViewModel = library.importViewModel {
                     PDFImportView(viewModel: importViewModel)
                 }
