@@ -14,7 +14,7 @@ struct ReaderSearchView: View {
     @FocusState private var isFocused: Bool
     private let canAsk = AIAvailabilityService().currentStatus().canOfferAsk
 
-    private var query: String { search.query.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var query: String { search.trimmedQuery }
 
     var body: some View {
         VStack(spacing: AppSpacing.md) {
@@ -22,12 +22,17 @@ struct ReaderSearchView: View {
                 field
                 AppTextButton(title: AppStrings.Navigation.done, action: onClose)
             }
-            AppSegments(options: [(.exact, AppStrings.Viewer.exactWords), (.smart, AppStrings.Viewer.byMeaning)], selection: $search.mode)
             results
         }
         .padding([.horizontal, .top], AppSpacing.md)
-        .safeAreaInset(edge: .bottom) { askInstead }
-        .task(id: search.request) { await search.searchWhenTypingStops() }
+        .safeAreaInset(edge: .bottom) {
+            VStack(spacing: AppSpacing.xs) {
+                readingScans
+                askInstead
+            }
+        }
+        .task(id: query) { await search.searchWhenTypingStops() }
+        .task { await search.followReading() }
         .onAppear { if search.query.isEmpty { isFocused = true } }
     }
 
@@ -64,32 +69,57 @@ struct ReaderSearchView: View {
     @ViewBuilder
     private var results: some View {
         switch search.state {
-        case .success:
+        case .finished where search.results.isEmpty:
+            message(AppStrings.Viewer.noMatches(search.searchedText))
+        case .finished:
             ScrollView {
-                VStack(alignment: .leading, spacing: AppSpacing.xs) {
-                    Text(AppStrings.Viewer.matches(search.results.count, in: viewModel.pdfData.displayTitle))
-                        .sectionHeaderStyle()
-                        .lineLimit(1)
-                        .padding(.leading, AppSpacing.md)
-                    LazyVStack(spacing: 0) {
-                        ForEach(search.results) { result in
-                            row(result, isLast: result.id == search.results.last?.id)
-                        }
-                    }
-                    .background(AppColors.surface)
-                    .clipShape(RoundedRectangle(cornerRadius: AppSpacing.radiusGroup, style: .continuous))
+                VStack(alignment: .leading, spacing: AppSpacing.md) {
+                    section(AppStrings.Viewer.matches(search.results.exact.count, in: viewModel.pdfData.displayTitle), search.results.exact)
+                    section(AppStrings.Viewer.relatedPages, search.results.related)
                 }
                 .padding(.bottom, AppSpacing.md)
             }
             .scrollDismissesKeyboard(.immediately)
-        case .empty:
-            message(AppStrings.Viewer.noMatches(query))
-        case .error(let text):
-            message(text)
-        case .preparing, .retrieving, .generating:
+        case .failed:
+            message(AppStrings.AI.errorGeneric)
+        case .searching:
             ProgressView(AppStrings.Viewer.searching).frame(maxHeight: .infinity)
-        default:
+        case .idle:
             message(AppStrings.Viewer.searchHint)
+        }
+    }
+
+    @ViewBuilder
+    private func section(_ title: String, _ results: [AISearchResult]) -> some View {
+        if !results.isEmpty {
+            VStack(alignment: .leading, spacing: AppSpacing.xs) {
+                Text(title)
+                    .sectionHeaderStyle()
+                    .lineLimit(1)
+                    .padding(.leading, AppSpacing.md)
+                    .accessibilityAddTraits(.isHeader)
+                LazyVStack(spacing: 0) {
+                    ForEach(results) { row($0, isLast: $0.id == results.last?.id) }
+                }
+                .background(AppColors.surface)
+                .clipShape(RoundedRectangle(cornerRadius: AppSpacing.radiusGroup, style: .continuous))
+            }
+        }
+    }
+
+    /// Why a word in a scan may not be found yet.
+    @ViewBuilder
+    private var readingScans: some View {
+        let progress = search.reading
+        if progress.stage == .recognizing || progress.stage == .paused {
+            Text(progress.stage == .paused ? AppStrings.AI.recognizingPaused(progress.done, of: progress.total)
+                                           : AppStrings.AI.recognizing(progress.done, of: progress.total))
+                .font(AppFonts.footnote.monospacedDigit())
+                .foregroundColor(AppColors.inkSecondary)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, AppSpacing.md)
+                .padding(.vertical, AppSpacing.xs)
+                .background(AppColors.ground)
         }
     }
 

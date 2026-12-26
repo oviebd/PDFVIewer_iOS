@@ -8,6 +8,7 @@
 import Combine
 import PDFKit
 @testable import PDFViewer
+import SwiftUI
 import XCTest
 
 @MainActor
@@ -36,6 +37,46 @@ final class LibraryControllerTests: XCTestCase {
         repository = nil
         UserDefaults.standard.set(savedSortOrder, forKey: LibrarySortOrder.storageKey)
         try FileManager.default.removeItem(at: directory)
+    }
+
+    // MARK: - Drawing
+
+    /// The library keeps the same document object, and SwiftUI skips views that look unchanged.
+    func test_cardsAreDrawnAgain_whenADocumentChanges() throws {
+        let pdf = PDFModelData(key: "k", bookmarkData: try makePDF("Book").bookmarkData(), annotationdata: nil,
+                               isFavorite: false, lastOpenedPage: 1, lastOpenTime: Date())
+        pdf.totalPageCount = 10
+        let host = UIHostingController(rootView: Cards(pdf: pdf, turn: 0))
+        // A window without a scene is never drawn.
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = host
+        window.isHidden = false
+        defer { window.isHidden = true }
+
+        func picture(turn: Int) -> Data? {
+            host.rootView = Cards(pdf: pdf, turn: turn)
+            RunLoop.main.run(until: Date().addingTimeInterval(1))
+            return UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
+                window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+            }.pngData()
+        }
+
+        let before = picture(turn: 1)
+        XCTAssertEqual(picture(turn: 2), before, "Nothing changed")
+        pdf.lastOpenedPage = 7
+        let read = picture(turn: 3)
+        XCTAssertNotEqual(read, before, "The page is missing")
+        pdf.isFavorite = true
+        XCTAssertNotEqual(picture(turn: 4), read, "The heart is missing")
+    }
+
+    private struct Cards: View {
+        let pdf: PDFModelData
+        let turn: Int
+        var body: some View {
+            LibraryGridCell(item: LibraryItem(pdf: pdf, isSelecting: false, isSelected: false, isBackedUp: false)).frame(width: 200)
+        }
     }
 
     // MARK: - Sorting

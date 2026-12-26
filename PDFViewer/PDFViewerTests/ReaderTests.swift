@@ -239,6 +239,23 @@ final class ReaderTests: XCTestCase {
         XCTAssertGreaterThan(frame.height, 200)
     }
 
+    func test_pagesOfDifferentWidths_fitTheUsualOne_andAreCentered() throws {
+        let widths: [CGFloat] = [300, 500, 500, 900, 500, 500]
+        try UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 500, height: 700)).writePDF(to: url) { context in
+            for width in widths { context.beginPage(withBounds: CGRect(x: 0, y: 0, width: width, height: 700), pageInfo: [:]) }
+        }
+        let (view, _, window) = try open(pageCount: 6, mode: .singlePageContinuous, insets: .zero)
+        defer { window.isHidden = true }
+        for number in [0, 1, 4] {
+            let page = try XCTUnwrap(view.document?.page(at: number))
+            view.show(page)
+            wait()
+            let frame = view.convert(page.bounds(for: .cropBox), from: page)
+            XCTAssertEqual(frame.midX, view.bounds.midX, accuracy: 2, "Page \(number + 1)")
+            XCTAssertEqual(frame.width, min(view.bounds.width, 860) * widths[number] / 500, accuracy: 3, "Page \(number + 1)")
+        }
+    }
+
     func test_changingPageColor_isQuickInALongBook() throws {
         try writePDF(pages: 1100) { _ in }
         let settings = PDFSettings()
@@ -267,7 +284,7 @@ final class ReaderTests: XCTestCase {
             ("Locality matters. Good locality is fast." as NSString)
                 .draw(at: CGPoint(x: 20, y: 20), withAttributes: [.font: UIFont.systemFont(ofSize: 14)])
         }
-        let results = try await SearchUseCase().search(query: "locality", mode: .exact, documentURL: url, documentID: "x")
+        let results = try await SearchService(document: FakeDocument([]), url: url).search("locality").exact
         XCTAssertEqual(results.map(\.pageNumber), [1, 1, 2, 2])
         XCTAssertEqual(results.map(\.occurrence), [0, 1, 0, 1])
         XCTAssertTrue(results[0].snippet.contains("matters"))

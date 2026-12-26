@@ -4,7 +4,7 @@
 //
 //  Step 1 — Foundation & Availability.
 //  Detects whether the user's iCloud Drive is usable and resolves the
-//  app's ubiquity container "Documents" directory (the visible "PDFViewer"
+//  app's ubiquity container "Documents" directory (the visible "PDF Reader"
 //  folder in the Files app). Purely additive: nothing here changes existing
 //  behavior, and if iCloud is unavailable every consumer simply gets `nil`.
 //
@@ -28,7 +28,7 @@ final class CloudAvailabilityService: ObservableObject {
     static let containerIdentifier = "iCloud.com.habiburrahmanovie.PDFViewer"
 
     /// Human-visible folder name shown under iCloud Drive in the Files app.
-    static let visibleFolderName = "PDFViewer"
+    static let visibleFolderName = "PDF Reader"
 
     /// `true` when the device is signed into an iCloud account. Fast + main-safe.
     @Published private(set) var isSignedIn: Bool

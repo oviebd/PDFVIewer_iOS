@@ -255,7 +255,15 @@ struct PaperSheet: View {
             .overlay(alignment: .topLeading) {
                 VStack(alignment: .leading, spacing: 11) {
                     line(56, AppColors.accent).frame(height: 8)
-                    ForEach(Array([62.0, 62, 96, 60].enumerated()), id: \.offset) { line($0.element, AppColors.fill) }
+                    line(62, AppColors.fill)
+                    line(62, AppColors.fill)
+                    line(96, AppColors.feature)
+                        .background {
+                            Capsule().fill(AppColors.iconHighlight)
+                                .padding(.horizontal, -7)
+                                .padding(.vertical, -6)
+                        }
+                    line(60, AppColors.fill)
                 }
                 .padding(18)
                 .padding(.top, 6)

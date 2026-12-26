@@ -14,7 +14,7 @@ enum AppStrings {
     // MARK: - Splash
     
     enum Splash {
-        static let appName = "PureRead"
+        static let appName = "PDF Reader"
     }
     
     // MARK: - Navigation
@@ -60,9 +60,9 @@ enum AppStrings {
     
     enum EmptyState {
         static let title = "Add your first PDF"
-        static let subtitle = "Choose files from iCloud Drive or this device. PureRead keeps your place in every one."
+        static let subtitle = "Choose files from iCloud Drive or this device. PDF Reader keeps your place in every one."
         static let dropTitle = "Drop your PDFs here"
-        static let dropSubtitle = "Drag them in from Files, or choose them yourself. PureRead keeps your place in every one."
+        static let dropSubtitle = "Drag them in from Files, or choose them yourself. PDF Reader keeps your place in every one."
         static let restore = "Restore from iCloud backup"
         static let noFavoritesTitle = "No favorites yet"
         static let noFavoritesSubtitle = "Press and hold a document, then choose Favorite."
@@ -138,7 +138,7 @@ enum AppStrings {
     enum Confirmation {
         static func delete(_ pdfs: [PDFModelData]) -> String {
             let what = pdfs.count == 1 ? "‘\(pdfs[0].displayTitle)’" : "They"
-            return "\(what) and any markup will be removed from PureRead. The original files stay where they are."
+            return "\(what) and any markup will be removed from PDF Reader. The original files stay where they are."
         }
 
         static let missingTitle = "This file can't be found"
@@ -215,8 +215,12 @@ enum AppStrings {
     enum AI {
         static let ask = "Ask"
         static let explainWithAI = "Explain"
-        static let summarizePage = "Summarize page"
-        static let summarizeDocument = "Summarize document"
+        static let summarize = "Summarize"
+        static let thisPage = "This page"
+        static let chooseChapter = "Choose a chapter"
+        static let copy = "Copy"
+        static let wholeDocument = "Whole document"
+        static let quickOverview = "Quick overview"
         static let explainSimply = "Explain simply"
         static let whatIsItAbout = "What is this about?"
         static let placeholder = "Ask about this document"
@@ -224,28 +228,71 @@ enum AppStrings {
         static let stop = "Stop"
         static let intro = "Ask a question, or start with one of these."
         static let disclaimer = "Runs on this device. Check answers against the page."
+        static let cloudDisclaimer = "Uses Apple's private cloud. Check answers against the page."
+        static let answeredInCloud = "Answered with Apple's private cloud"
+        static let tryAgain = "Try again"
+
+        // What it is doing
         static let preparing = "Reading the document…"
         static let retrieving = "Finding the right pages…"
         static let generating = "Thinking…"
+
+        static func readingPage(_ done: Int, of total: Int) -> String { "Reading page \(done.formatted()) of \(total.formatted())…" }
+
+        static func recognizing(_ done: Int, of total: Int) -> String { "Reading scanned pages: \(done.formatted()) of \(total.formatted())" }
+
+        static func recognizingPaused(_ done: Int, of total: Int) -> String {
+            "Read \(done.formatted()) of \(total.formatted()) pages. Continues when Low Power Mode is off and the device is cool."
+        }
+
+        static func summarizingPart(_ part: Int, of total: Int) -> String { "Summarizing part \(part.formatted()) of \(total.formatted())…" }
+
+        // About an answer
+        static let notFound = "I couldn't find that in this document."
+        static let overviewNote = "Based on the contents list and the opening pages, not the whole document."
+        static let stopped = "Stopped."
+        static let stoppedEarly = "Stopped before the end."
+
+        static func partlyRead(_ done: Int, of total: Int) -> String {
+            "Based on the \(done.formatted()) of \(total.formatted()) pages read so far."
+        }
+
+        // Why it can't answer
         static let unavailable = "Ask isn't available right now. Try again later."
         static let unsupported = "Ask needs iOS 26 or later and Apple Intelligence."
         static let modelNotReady = "Apple Intelligence is still setting up on this device. Try again in a few minutes."
         static let deviceNotEligible = "Ask needs Apple Intelligence, which this device doesn't support."
-        static let assetsUnavailable = "Turn on Apple Intelligence in the Settings app to use Ask."
-        static let simulatorUnavailable = "Ask in Simulator needs Apple Intelligence turned on on this Mac."
+        static let turnedOff = "Turn on Apple Intelligence in the Settings app to use Ask."
         static let errorGeneric = "Something went wrong. Try again."
-        static let emptySelection = "There is no text here to read. The page may be a scan or a picture."
-        static let tryAgain = "Try again"
+        static let noText = "There is no text here to read."
+        static let unreadableScan = "The text in this scan can't be recognized, so Ask can't read it."
+        static let cannotOpen = "This document can't be read. It may be locked or damaged."
+        static let tooLong = "That is too much text at once. Try a smaller part."
+        static let refused = "Apple Intelligence won't answer this one. Try asking in different words."
+        static let busy = "Apple Intelligence is busy. Try again in a moment."
 
+        static func unsupportedLanguage(_ name: String?) -> String {
+            name.map { "Apple Intelligence doesn't support \($0) yet." } ?? "Apple Intelligence doesn't support this language yet."
+        }
+
+        // What you asked for
         static func explain(_ text: String) -> String { "Explain “\(text)”" }
 
         static func summarize(page: Int) -> String { "Summarize page \(page.formatted())" }
 
+        static func summarize(_ title: String) -> String { "Summarize “\(title)”" }
+
+        static func summarize(_ pages: ClosedRange<Int>) -> String { "Summarize pages \(range(pages))" }
+
+        static let summarizeDocument = "Summarize the whole document"
+
+        static func pages(_ pages: ClosedRange<Int>) -> String { "Pages \(range(pages))" }
+
+        private static func range(_ pages: ClosedRange<Int>) -> String { "\(pages.lowerBound.formatted()) to \(pages.upperBound.formatted())" }
+
         static func explainSimply(page: Int) -> String { "Explain page \(page.formatted()) simply" }
 
-        static func pageLabel(_ page: Int) -> String {
-            "Page \(page.formatted())"
-        }
+        static func pageLabel(_ page: Int) -> String { "Page \(page.formatted())" }
     }
     
     // MARK: - Errors
@@ -312,11 +359,10 @@ enum AppStrings {
         static let nextPage = "Next page"
         static let expand = "Show sections"
         static let collapse = "Hide sections"
-        static let exactWords = "Exact words"
-        static let byMeaning = "By meaning"
+        static let relatedPages = "Related pages"
         static let searchPrompt = "Search this document"
         static let searching = "Searching…"
-        static let searchHint = "Find words, or switch to By meaning to search for an idea."
+        static let searchHint = "Find words or an idea."
         static let cannotOpen = "This document can't be opened"
 
         static func position(_ page: Int, of count: Int) -> String {
@@ -326,7 +372,7 @@ enum AppStrings {
         static func ofCount(_ count: Int) -> String { "of \(count.formatted())" }
 
         static func matches(_ count: Int, in title: String) -> String {
-            let shown = count >= SearchUseCase.mostMatches ? "\(count.formatted())+" : count.formatted()
+            let shown = count >= SearchService.mostMatches ? "\(count.formatted())+" : count.formatted()
             return count == 1 ? "1 match in \(title)" : "\(shown) matches in \(title)"
         }
 
@@ -398,6 +444,9 @@ enum AppStrings {
     enum Settings {
         static let title = "Settings"
 
+        static let cloudModel = "Use Apple's private cloud"
+        static let cloudModelDetail = "Reads more pages at once. Sends the parts of the document it needs to Apple, which doesn't keep them. Without internet, Ask runs on this device."
+
         static let appearance = "Appearance"
         static let themeSystem = "System"
         static let themeLight = "Light"
@@ -426,7 +475,7 @@ enum AppStrings {
         static let pdfs = "PDFs"
         static let folders = "Folders"
         static func used(_ count: Int, of limit: Int) -> String { "\(count.formatted()) of \(limit.formatted())" }
-        static func version(_ version: String) -> String { "PureRead \(version)" }
+        static func version(_ version: String) -> String { "PDF Reader \(version)" }
     }
 
     // MARK: - iCloud backup

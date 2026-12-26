@@ -56,6 +56,8 @@ struct FolderShelf: View {
             HStack {
                 Text(AppStrings.Folders.title)
                     .font(.title3.bold())
+                    .lineLimit(1)
+                    .layoutPriority(1)
                     .foregroundColor(AppColors.ink)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: AppSpacing.sm)

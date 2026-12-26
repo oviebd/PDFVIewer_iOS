@@ -9,12 +9,20 @@ import SwiftUI
 
 struct CoverView: View {
     let pdf: PDFModelData
-    var isSelected = false
-    var showsRibbon = true
+    let isSelected: Bool
+    let showsRibbon: Bool
+    private let status: PDFModelData.Status
 
     @Environment(\.displayScale) private var displayScale
     @State private var width: CGFloat = 0
     @State private var loaded: (id: String, cover: ThumbnailStore.Cover)?
+
+    init(pdf: PDFModelData, isSelected: Bool = false, showsRibbon: Bool = true) {
+        self.pdf = pdf
+        self.isSelected = isSelected
+        self.showsRibbon = showsRibbon
+        status = pdf.status
+    }
 
     private var store: ThumbnailStore { .shared }
 

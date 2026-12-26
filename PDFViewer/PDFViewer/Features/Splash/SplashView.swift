@@ -19,6 +19,7 @@ struct SplashView: View {
             VStack(spacing: AppSpacing.xxl) {
                 PaperSheet(ribbonLength: isShown || reduceMotion ? 78 : 8)
                     .frame(width: 134, height: 172)
+                    .compositingGroup()
                     .shadow(color: .black.opacity(0.2), radius: 16, y: 10)
                     .environment(\.colorScheme, .light)
                 Text(AppStrings.Splash.appName)

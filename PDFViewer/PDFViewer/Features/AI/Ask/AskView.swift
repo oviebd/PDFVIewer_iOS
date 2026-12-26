@@ -10,9 +10,15 @@ import SwiftUI
 struct AskView: View {
     @ObservedObject var ask: AskViewModel
     @ObservedObject var viewModel: PDFViewerViewModel
+    /// Called when a page was opened from here, to make room for it.
+    var onShowPage: () -> Void = {}
     let onClose: () -> Void
 
+    @FocusState private var isTyping: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// The answer that was last brought into view. It should not move again while you read it.
+    @State private var shownAnswer: UUID?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -20,8 +26,9 @@ struct AskView: View {
                 .padding(.horizontal, AppSpacing.lg)
                 .padding(.top, AppSpacing.md)
             conversation
-            composer
+            composer.layoutPriority(1) // the conversation scrolls, this can't
         }
+        .task { await ask.prepare(at: viewModel.currentPage) }
     }
 
     private var conversation: some View {
@@ -32,13 +39,16 @@ struct AskView: View {
                         Text(AppStrings.AI.intro).subheadlineStyle()
                     }
                     ForEach(ask.messages) { message($0).id($0.id) }
-                    if let progress = ask.progress {
+                    if let draft = ask.draft { message(draft).id(draft.id) } else if let progress = ask.progress {
                         HStack(spacing: AppSpacing.sm) {
                             ProgressView()
                             Text(progress).subheadlineStyle()
                         }
+                        .accessibilityElement(children: .combine)
                     }
                     if let failure = ask.failure { failed(failure) }
+                    // Several lines in very large text, so there it scrolls away with the answers.
+                    if typeSize.isAccessibilitySize { disclaimer }
                     Color.clear.frame(height: 1).id("end")
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -46,16 +56,30 @@ struct AskView: View {
                 .padding(.vertical, AppSpacing.sm)
             }
             .scrollDismissesKeyboard(.interactively)
-            .onAppear { proxy.scrollTo("end") }
+            .onAppear { if !ask.messages.isEmpty { proxy.scrollTo("end") } }
+            .onChange(of: ask.draft?.id) { ask.draft.map { show($0, with: proxy) } }
             .onChange(of: ask.messages.count) {
-                // An answer starts at its first line, not at its last.
-                let last = ask.messages.last
-                withAnimation(reduceMotion ? nil : AppAnimations.smoothSpring) {
-                    if last?.role == .assistant, let id = last?.id { proxy.scrollTo(id, anchor: .top) } else { proxy.scrollTo("end") }
-                }
-                if let last, last.role == .assistant { AccessibilityNotification.Announcement(last.text).post() }
+                guard let last = ask.messages.last else { return }
+                show(last, with: proxy)
+                if last.role == .assistant { AccessibilityNotification.Announcement(last.text).post() }
             }
-            .onChange(of: ask.failure) { withAnimation { proxy.scrollTo("end") } }
+            .onChange(of: ask.failure) {
+                withAnimation(reduceMotion ? nil : AppAnimations.smoothSpring) { proxy.scrollTo("end") }
+                if let failure = ask.failure { AccessibilityNotification.Announcement(failure.message).post() }
+            }
+        }
+    }
+
+    /// An answer starts at its first line, not at its last.
+    private func show(_ message: ChatMessage, with proxy: ScrollViewProxy) {
+        guard message.id != shownAnswer else {
+            // Its page link comes last. A short answer has room for both.
+            if message.text.count < 200, !typeSize.isAccessibilitySize { withAnimation(reduceMotion ? nil : AppAnimations.smoothSpring) { proxy.scrollTo("end") } }
+            return
+        }
+        if message.role == .assistant { shownAnswer = message.id }
+        withAnimation(reduceMotion ? nil : AppAnimations.smoothSpring) {
+            if message.role == .assistant { proxy.scrollTo(message.id, anchor: .top) } else { proxy.scrollTo("end") }
         }
     }
 
@@ -77,7 +101,23 @@ struct AskView: View {
                     .font(AppFonts.subheadline)
                     .lineSpacing(3)
                     .foregroundColor(AppColors.ink)
-                    .textSelection(.enabled)
+                    // Selectable text would swallow the drags that scroll the answer.
+                    .contextMenu {
+                        Button(AppStrings.AI.copy, systemImage: "doc.on.doc") { UIPasteboard.general.string = message.text }
+                    } preview: {
+                        Text(message.text)
+                            .font(AppFonts.subheadline)
+                            .lineSpacing(3)
+                            .foregroundColor(AppColors.ink)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(width: 300, alignment: .leading)
+                            .padding(AppSpacing.md)
+                            .background(AppColors.surface)
+                    }
+                if let note = message.note { Text(note).font(AppFonts.footnote).foregroundColor(AppColors.inkSecondary) }
+                if message.place == .cloud {
+                    Text(AppStrings.AI.answeredInCloud).font(AppFonts.footnote).foregroundColor(AppColors.inkSecondary)
+                }
                 if !message.sourcePages.isEmpty { pages(message.sourcePages) }
             }
         }
@@ -89,7 +129,9 @@ struct AskView: View {
             ForEach(pages, id: \.self) { page in
                 Button {
                     AppHaptics.light()
+                    isTyping = false
                     viewModel.jumpToPage(page)
+                    onShowPage()
                 } label: {
                     HStack(spacing: AppSpacing.xs) {
                         RibbonShape(notch: 4).fill(AppColors.ribbon).frame(width: 8, height: 14)
@@ -105,10 +147,14 @@ struct AskView: View {
         }
     }
 
-    private func failed(_ text: String) -> some View {
+    private func failed(_ error: AIError) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(text).font(AppFonts.subheadline).foregroundColor(AppColors.ink)
-            AppTextButton(title: AppStrings.AI.tryAgain, action: ask.retry)
+            Text(error.message).font(AppFonts.subheadline).foregroundColor(AppColors.ink)
+            if error.canTryAgain {
+                AppTextButton(title: AppStrings.AI.tryAgain, action: ask.retry)
+            } else {
+                Color.clear.frame(height: AppSpacing.sm)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, AppSpacing.md)
@@ -122,7 +168,7 @@ struct AskView: View {
         VStack(alignment: .leading, spacing: AppSpacing.sm) {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: AppSpacing.xs) {
-                    suggestion(AppStrings.AI.summarizePage) { ask.summarizePage(viewModel.currentPage) }
+                    summarizeMenu
                     suggestion(AppStrings.AI.explainSimply) {
                         if let selected = viewModel.currentSelectedText() {
                             ask.explain(selected, page: viewModel.actions.selectedPageNumber)
@@ -131,11 +177,12 @@ struct AskView: View {
                         }
                     }
                     if ask.messages.isEmpty {
-                        suggestion(AppStrings.AI.whatIsItAbout, action: ask.summarizeDocument)
+                        suggestion(AppStrings.AI.whatIsItAbout) { summarize(wholeScope) }
                     }
                 }
                 .padding(.horizontal, AppSpacing.md)
             }
+            .fixedSize(horizontal: false, vertical: true) // large text would be cut off
             .disabled(ask.isWorking)
             .opacity(ask.isWorking ? 0.5 : 1)
 
@@ -146,7 +193,8 @@ struct AskView: View {
                     .foregroundColor(AppColors.ink)
                     .lineLimit(1 ... 4)
                     .submitLabel(.send)
-                    .onSubmit(ask.send)
+                    .focused($isTyping)
+                    .onSubmit(send)
                     .padding(.vertical, 11)
                 sendButton
             }
@@ -156,21 +204,30 @@ struct AskView: View {
             .overlay(RoundedRectangle(cornerRadius: 25, style: .continuous).stroke(AppColors.separator.opacity(0.6), lineWidth: AppSpacing.borderNormal))
             .padding(.horizontal, AppSpacing.md)
 
-            Text(AppStrings.AI.disclaimer)
-                .font(AppFonts.metadata)
-                .foregroundColor(AppColors.inkSecondary)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
-                .padding(.horizontal, AppSpacing.md)
+            if !typeSize.isAccessibilitySize { disclaimer.padding(.horizontal, AppSpacing.md) }
         }
         .padding(.vertical, AppSpacing.sm)
+    }
+
+    private var disclaimer: some View {
+        Text(CloudModel.isOn ? AppStrings.AI.cloudDisclaimer : AppStrings.AI.disclaimer)
+            .font(AppFonts.metadata)
+            .foregroundColor(AppColors.inkSecondary)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+    }
+
+    /// Puts the keyboard away, so that there is room for the answer.
+    private func send() {
+        isTyping = false
+        ask.send(on: viewModel.currentPage)
     }
 
     private var sendButton: some View {
         let isEmpty = ask.input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         return Button {
             AppHaptics.light()
-            ask.isWorking ? ask.cancel() : ask.send()
+            ask.isWorking ? ask.stop() : send()
         } label: {
             Image(systemName: ask.isWorking ? "stop.fill" : AppImages.send)
                 .font(AppFonts.iconMedium)
@@ -190,15 +247,67 @@ struct AskView: View {
             AppHaptics.light()
             action()
         } label: {
-            Text(title)
-                .font(AppFonts.subheadline)
-                .foregroundColor(AppColors.ink)
-                .padding(.horizontal, AppSpacing.md)
-                .frame(minHeight: 40)
-                .background(AppColors.surface, in: Capsule())
-                .overlay(Capsule().stroke(AppColors.separator.opacity(0.6), lineWidth: AppSpacing.borderNormal))
+            suggestionLabel(title)
         }
         .buttonStyle(AppPressableStyle())
+    }
+
+    private func suggestionLabel(_ title: String) -> some View {
+        Text(title)
+            .font(AppFonts.subheadline)
+            .foregroundColor(AppColors.ink)
+            .padding(.horizontal, AppSpacing.md)
+            .frame(minHeight: 40)
+            .background(AppColors.surface, in: Capsule())
+            .overlay(Capsule().stroke(AppColors.separator.opacity(0.6), lineWidth: AppSpacing.borderNormal))
+    }
+
+    // MARK: - Summaries
+
+    private var summarizeMenu: some View {
+        let chapters = viewModel.chapters
+        return Menu {
+            Button(AppStrings.AI.thisPage) { summarize(.page(viewModel.currentPage)) }
+            if let chapter = Chapter.current(in: chapters, at: viewModel.currentPage) {
+                Button(chapter.title) { summarize(.pages(chapter.pages, title: chapter.title)) }
+            } else if ask.isLongDocument {
+                let pages = viewModel.currentPage ... max(viewModel.currentPage, min(viewModel.pageCount, viewModel.currentPage + 19))
+                Button(AppStrings.AI.pages(pages)) { summarize(.pages(pages, title: nil)) }
+            }
+            if chapters.count > 1 {
+                Menu(AppStrings.AI.chooseChapter) { ChapterMenu(chapters: chapters) { summarize(.pages($0.pages, title: $0.title)) } }
+            }
+            Button(ask.isLongDocument ? AppStrings.AI.quickOverview : AppStrings.AI.wholeDocument) { summarize(wholeScope) }
+        } label: {
+            suggestionLabel(AppStrings.AI.summarize)
+        }
+        .buttonStyle(AppPressableStyle())
+    }
+
+    /// Reading a whole book takes many minutes, so a long one is judged by its beginning.
+    private var wholeScope: SummaryScope {
+        ask.isLongDocument ? .overview(contents: Chapter.titles(of: viewModel.chapters)) : .document
+    }
+
+    private func summarize(_ scope: SummaryScope) {
+        AppHaptics.light()
+        ask.summarize(scope, on: viewModel.currentPage)
+    }
+}
+
+/// Chapters to choose from. One that is too long to summarize in a few minutes opens its sections instead.
+private struct ChapterMenu: View {
+    let chapters: [Chapter]
+    let onSelect: (Chapter) -> Void
+
+    var body: some View {
+        ForEach(chapters) { chapter in
+            if chapter.isLong, !chapter.sections.isEmpty {
+                Menu(chapter.title) { ChapterMenu(chapters: chapter.sections, onSelect: onSelect) }
+            } else {
+                Button(chapter.title) { onSelect(chapter) }
+            }
+        }
     }
 }
 

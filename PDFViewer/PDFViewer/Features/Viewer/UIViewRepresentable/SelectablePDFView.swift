@@ -51,6 +51,7 @@ final class SelectablePDFView: PDFView {
     private var pendingPage: PDFPage?
     /// The page that was asked for, and where that put it.
     private var shown: (page: PDFPage, offset: CGFloat, insets: UIEdgeInsets, time: CFTimeInterval)?
+    private var knownPageWidth: (document: PDFDocument, width: CGFloat)?
     private weak var watchedScrollView: UIScrollView?
     private var offsetObservation: NSKeyValueObservation?
     private var wasAtEnd = false
@@ -106,10 +107,8 @@ final class SelectablePDFView: PDFView {
         fittedSize = bounds.size
 
         var scale = scaleFactorForSizeToFit
-        if displayMode == .singlePageContinuous, let page = currentPage ?? document?.page(at: 0) {
-            let size = page.bounds(for: displayBox).size
-            let width = page.rotation % 180 == 0 ? size.width : size.height
-            if width > 0 { scale = min(bounds.width - controlInsets.left - controlInsets.right, Self.widestFit) / width }
+        if displayMode == .singlePageContinuous, let width = usualPageWidth {
+            scale = min(bounds.width - controlInsets.left - controlInsets.right, Self.widestFit) / width
         }
         guard scale > 0, scale.isFinite else { return }
 
@@ -125,6 +124,24 @@ final class SelectablePDFView: PDFView {
         } else if let place {
             restore(place)
         }
+    }
+
+    /// The width most pages have. A cover or a fold-out map often has another one.
+    private var usualPageWidth: CGFloat? {
+        guard let document else { return nil }
+        if let known = knownPageWidth, known.document === document { return known.width }
+        // A few pages from all over the document will do. Going through a whole book takes too long.
+        let step = max(1, document.pageCount / 24)
+        let widths = stride(from: 0, to: document.pageCount, by: step).compactMap { index -> CGFloat? in
+            guard let page = document.page(at: index) else { return nil }
+            let size = page.bounds(for: displayBox).size
+            let width = (page.rotation % 180 == 0 ? size.width : size.height).rounded()
+            return width > 0 ? width : nil
+        }
+        let counts = Dictionary(widths.map { ($0, 1) }, uniquingKeysWith: +)
+        guard let width = counts.max(by: { ($0.value, $0.key) < ($1.value, $1.key) })?.key else { return nil }
+        knownPageWidth = (document, width)
+        return width
     }
 
     private func applyInsets() {
@@ -207,6 +224,9 @@ final class SelectablePDFView: PDFView {
         let (lowest, highest) = offsetRange(of: scrollView)
         let target = scrollView.contentOffset.y + frame.minY + frame.height * place.fraction - topLine
         scrollView.contentOffset.y = min(max(target, lowest), highest)
+        // One wide page makes the whole document wider than the screen.
+        let room = scrollView.contentSize.width - scrollView.bounds.width
+        if isFitted, room > 0 { scrollView.contentOffset.x = min(max(scrollView.contentOffset.x + frame.midX - bounds.midX, 0), room) }
     }
 
     /// Scrolls just far enough to show the text clear of the controls.

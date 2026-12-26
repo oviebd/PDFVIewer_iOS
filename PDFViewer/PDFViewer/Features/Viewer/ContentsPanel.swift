@@ -77,6 +77,7 @@ private struct OutlineList: View {
     @ObservedObject var viewModel: PDFViewerViewModel
     let onSelect: (Int) -> Void
     @State private var expanded: Set<Int> = []
+    @State private var isCurrentShown = false
 
     private var visible: [OutlineEntry] {
         viewModel.outline.filter { $0.id == $0.chapter || expanded.contains($0.chapter) }
@@ -95,14 +96,21 @@ private struct OutlineList: View {
                     ForEach(visible) { entry in
                         row(entry, hasSections: entry.id == entry.chapter && chaptersWithSections.contains(entry.id))
                             .id(entry.id)
+                            .onAppear { if entry.id == current { isCurrentShown = true } }
                     }
                 }
                 .padding(.horizontal, AppSpacing.xs)
                 .padding(.bottom, AppSpacing.md)
             }
-            .onAppear {
-                openCurrentChapter()
-                DispatchQueue.main.async { if let current { proxy.scrollTo(current, anchor: .center) } }
+            .onAppear(perform: openCurrentChapter)
+            .task {
+                // While the sheet is still opening, a far line is not reached, or only halfway.
+                for _ in 1 ... 30 where !isCurrentShown && !Task.isCancelled {
+                    if let current { proxy.scrollTo(current, anchor: .center) }
+                    try? await Task.sleep(for: .milliseconds(100))
+                }
+                try? await Task.sleep(for: .milliseconds(300))
+                if !Task.isCancelled, let current { proxy.scrollTo(current, anchor: .center) }
             }
             .onChange(of: viewModel.section(forPage: viewModel.currentPage)?.chapter) {
                 withAnimation(AppAnimations.easeFast) { openCurrentChapter() }

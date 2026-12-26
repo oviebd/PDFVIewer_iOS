@@ -204,6 +204,8 @@ struct PhoneReaderControls: View {
 
 struct PadReaderBar: View {
     static let height: CGFloat = 78
+    /// The panel next to the page.
+    static let askWidth: CGFloat = 320
 
     @ObservedObject var viewModel: PDFViewerViewModel
     @ObservedObject var markup: AnnotationViewModel
@@ -239,6 +241,7 @@ struct PadReaderBar: View {
                     .padding(.horizontal, AppSpacing.sm)
                     .floatingChrome()
                     .padding(.bottom, AppSpacing.xs)
+                    .padding(.trailing, viewModel.isAskDocked ? Self.askWidth + AppSpacing.md : 0)
             }
         }
         .padding(.horizontal, AppSpacing.md)

@@ -23,25 +23,21 @@ class PDFViewerViewModel: ObservableObject {
     @Published private(set) var currentPage = 1
     @Published private(set) var pageCount = 0
     @Published private(set) var outline: [OutlineEntry] = []
+    private var knownChapters: (entries: Int, pageCount: Int, chapters: [Chapter])?
     /// The panel over the page on iPhone, or in a popover on iPad.
     @Published var panel: ReaderPanel?
     /// The docked Ask panel on iPad.
     @Published var isAskDocked = false
-    @Published private(set) var indexStatus: DocumentIndexStatus?
 
     private var repository: PDFRepositoryProtocol
     private var cancellables = Set<AnyCancellable>()
     private var backgroundCancellables = Set<AnyCancellable>()
     static let turnsPagesKey = "readerTurnsPages"
     private let pageChangeSubject = PassthroughSubject<Int, Never>()
-    private let indexService: DocumentIndexServiceProtocol
-    private var indexingTask: Task<Void, Never>?
+    /// The document's text for Ask and Search.
+    let text: DocumentText
 
-    init(
-        pdfFile: PDFModelData,
-        repository: PDFRepositoryProtocol,
-        indexService: DocumentIndexServiceProtocol = DocumentIndexService()
-    ) {
+    init(pdfFile: PDFModelData, repository: PDFRepositoryProtocol) {
         let initialActions = PDFKitViewActions()
         let resolvedURL = pdfFile.resolveSecureURL()
         
@@ -49,7 +45,7 @@ class PDFViewerViewModel: ObservableObject {
         self.currentPDF = resolvedURL
         self.repository = repository
         self.actions = initialActions
-        self.indexService = indexService
+        self.text = DocumentText(documentID: pdfFile.key, url: resolvedURL)
         
         self.annotationViewModel = AnnotationViewModel(currentPDF: resolvedURL, actions: initialActions)
         
@@ -104,9 +100,7 @@ class PDFViewerViewModel: ObservableObject {
     func unloadPdfData(){
         saveAnnotations()
         saveLastOpenedPageNumberInDb(isFinal: true)
-        indexService.cancelIndexing(documentID: pdfData.key)
-        indexingTask?.cancel()
-        indexingTask = nil
+        Task { [text] in await text.stop() }
         currentPDF?.stopAccessingSecurityScopedResource()
         cancellables.removeAll()
     }
@@ -181,12 +175,14 @@ extension PDFViewerViewModel {
                 self.currentPage = page
                 self.pageCount = self.actions.getTotalPageNumber() ?? self.pageCount
                 self.pageChangeSubject.send(page)
+                Task { [text = self.text] in await text.moved(to: page) }
             }
         }
     }
 
     func goToPage() {
-        actions.goPage(pageNumber: pdfData.lastOpenedPage)
+        // 0 when it was never opened. Its first page has to be placed too, or it starts too far down.
+        actions.goPage(pageNumber: max(1, pdfData.lastOpenedPage))
     }
 
     func jumpToPage(_ page: Int) {
@@ -212,16 +208,17 @@ extension PDFViewerViewModel {
         actions.getSelectedText()
     }
 
-    func startDocumentIndexing() {
-        guard let url = currentPDF else { return }
-        indexService.cancelIndexing(documentID: pdfData.key)
-        indexingTask = indexService.startIndexing(
-            url: url,
-            documentID: pdfData.key,
-            priorityPage: currentPage
-        ) { [weak self] status in
-            self?.indexStatus = status
-        }
+    /// Reads the text in the background. Stops when the document is closed.
+    func startReadingText() {
+        Task { [text, currentPage] in await text.start(at: currentPage) }
+    }
+
+    /// Asked for on every change of the screen, so it is only worked out when something it depends on changed.
+    var chapters: [Chapter] {
+        if let known = knownChapters, known.entries == outline.count, known.pageCount == pageCount { return known.chapters }
+        let chapters = Chapter.list(from: outline, pageCount: pageCount)
+        knownChapters = (outline.count, pageCount, chapters)
+        return chapters
     }
 
     func open(_ result: AISearchResult) {
@@ -254,7 +251,7 @@ struct OutlineEntry: Identifiable, Equatable {
             // Some files nest endlessly or list thousands of figures.
             guard depth < 8, entries.count < 5000 else { return }
             var chapter = chapter
-            if let title = item.label?.trimmingCharacters(in: .whitespacesAndNewlines), !title.isEmpty,
+            if let title = item.label?.withoutControlCharacters.trimmingCharacters(in: .whitespacesAndNewlines), !title.isEmpty,
                let page = (item.destination ?? (item.action as? PDFActionGoTo)?.destination)?.page {
                 let index = document.index(for: page)
                 if index != NSNotFound {
@@ -271,5 +268,50 @@ struct OutlineEntry: Identifiable, Equatable {
             root.child(at: index).map { add($0, depth: 0, chapter: nil) }
         }
         return entries
+    }
+}
+
+/// A chapter with the pages it covers.
+struct Chapter: Identifiable, Equatable {
+    /// Summarizing more pages than this takes several minutes.
+    static let longest = 60
+
+    let id: Int
+    let title: String
+    let pages: ClosedRange<Int>
+    var sections: [Chapter] = []
+
+    var isLong: Bool { pages.count > Self.longest }
+
+    static func list(from outline: [OutlineEntry], pageCount: Int) -> [Chapter] {
+        let chapters = list(from: outline[...], through: max(pageCount, 1))
+        // Some files have the title of the book on top, and the chapters under it.
+        if chapters.count == 1, let book = chapters.first, !book.sections.isEmpty { return book.sections }
+        return chapters
+    }
+
+    private static func list(from entries: ArraySlice<OutlineEntry>, through end: Int) -> [Chapter] {
+        guard let depth = entries.map(\.depth).min() else { return [] }
+        let tops = entries.indices.filter { entries[$0].depth == depth && entries[$0].page <= end }
+            .sorted { entries[$0].page == entries[$1].page ? $0 < $1 : entries[$0].page < entries[$1].page }
+        return tops.enumerated().map { number, index in
+            let entry = entries[index]
+            // Up to the page before the next chapter. Two chapters may share a page.
+            let last = max(entry.page, number + 1 < tops.count ? entries[tops[number + 1]].page - 1 : end)
+            let inside = entries[(index + 1)...].prefix { $0.depth > depth }
+            return Chapter(id: entry.id, title: entry.title, pages: entry.page ... last, sections: list(from: inside, through: last))
+        }
+    }
+
+    /// What a long document is about, in its own words: the chapters, and in a book with parts what is under them.
+    static func titles(of chapters: [Chapter]) -> [String] {
+        let detailed = chapters.flatMap { [$0.title] + $0.sections.map { "  " + $0.title } }
+        return detailed.count <= 80 ? detailed : chapters.map(\.title)
+    }
+
+    /// The chapter around a page, or the section of it when the chapter is long.
+    static func current(in chapters: [Chapter], at page: Int) -> Chapter? {
+        guard let chapter = chapters.last(where: { $0.pages.contains(page) }) else { return nil }
+        return chapter.isLong ? current(in: chapter.sections, at: page) : chapter
     }
 }

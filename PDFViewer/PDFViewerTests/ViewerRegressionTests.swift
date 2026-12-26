@@ -61,6 +61,16 @@ final class ViewerRegressionTests: XCTestCase {
         }
     }
 
+    /// A document that was never opened has page 0. It used to start wherever PDFKit had left it.
+    func test_newDocument_isPlacedAtItsFirstPage() throws {
+        let viewModel = try makeViewerViewModel()
+        show(viewModel.actions, width: 1000)
+        viewModel.jumpToPage(3)
+        XCTAssertEqual(viewModel.actions.getCurrentPageNumber(), 3)
+        viewModel.goToPage()
+        XCTAssertEqual(viewModel.actions.getCurrentPageNumber(), 1)
+    }
+
     func test_viewModels_areReleasedAfterClosing() throws {
         weak var viewer: PDFViewerViewModel?
         weak var annotations: AnnotationViewModel?

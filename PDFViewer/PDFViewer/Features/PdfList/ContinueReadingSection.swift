@@ -22,11 +22,11 @@ struct ContinueReadingSection: View {
 
     var body: some View {
         HStack(spacing: AppSpacing.md) {
-            card(documents[0]) { ContinueReadingCard(pdf: documents[0]) }
+            card(documents[0]) { ContinueReadingCard(pdf: documents[0], status: documents[0].status) }
                 .frame(maxWidth: .infinity)
 
             ForEach(documents.dropFirst().prefix(smallCardCount), id: \.key) { pdf in
-                card(pdf) { RecentCard(pdf: pdf) }
+                card(pdf) { RecentCard(pdf: pdf, status: pdf.status) }
                     .frame(width: width * (smallCardCount == 2 ? 0.24 : 0.33))
             }
         }
@@ -56,6 +56,7 @@ private struct CardButton<Label: View>: View {
 
 private struct ContinueReadingCard: View {
     let pdf: PDFModelData
+    let status: PDFModelData.Status
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -101,6 +102,7 @@ private struct ContinueReadingCard: View {
 
 private struct RecentCard: View {
     let pdf: PDFModelData
+    let status: PDFModelData.Status
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {

@@ -18,12 +18,12 @@ struct PDFViewerView: View {
     }
 
     var body: some View {
-        ReaderScreen(viewModel: viewModel, onClose: onClose)
+        ReaderScreen(viewModel: viewModel, onClose: close)
             .onAppear {
                 viewModel.updateLastOpenedtime()
                 viewModel.startTrackingProgress()
                 viewModel.goToPage()
-                viewModel.startDocumentIndexing()
+                viewModel.startReadingText()
                 viewModel.annotationViewModel.onPremiumRestricted = { subscriptionVM.explain(.export) }
             }
             .task { await viewModel.loadOutline() }
@@ -39,6 +39,12 @@ struct PDFViewerView: View {
             }
             .sheet(isPresented: $subscriptionVM.isShowingPaywall) { PaywallPage() }
     }
+
+    /// The library shows the page as soon as it is back, before this view has disappeared.
+    private func close() {
+        viewModel.saveLastOpenedPageNumberInDb()
+        onClose()
+    }
 }
 
 /// The page with its controls. iPhone and iPad share the page view, so it survives resizing.
@@ -50,12 +56,14 @@ private struct ReaderScreen: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var isVoiceOverOn
     @Environment(\.preferredPencilDoubleTapAction) private var pencilDoubleTap
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     @ObservedObject var viewModel: PDFViewerViewModel
     @ObservedObject private var markup: AnnotationViewModel
     @StateObject private var search: SearchViewModel
     @StateObject private var ask: AskViewModel
     @State private var isSidebarOpen = false
+    @State private var askHeight = PresentationDetent.medium
     @State private var width: CGFloat = 0
     let onClose: () -> Void
 
@@ -63,9 +71,8 @@ private struct ReaderScreen: View {
         self.viewModel = viewModel
         self.onClose = onClose
         markup = viewModel.annotationViewModel
-        let (id, url) = (viewModel.pdfData.key, viewModel.currentPDF)
-        _search = StateObject(wrappedValue: SearchViewModel(documentID: id, documentURL: url))
-        _ask = StateObject(wrappedValue: AskViewModel(documentID: id, documentURL: url))
+        _search = StateObject(wrappedValue: SearchViewModel(document: viewModel.text, url: viewModel.currentPDF))
+        _ask = StateObject(wrappedValue: AskViewModel(document: viewModel.text))
     }
 
     /// The iPad toolbar needs room. Narrow windows get the iPhone controls.
@@ -95,7 +102,7 @@ private struct ReaderScreen: View {
                 if isPad, viewModel.isAskDocked {
                     AskView(ask: ask, viewModel: viewModel, onClose: { viewModel.isAskDocked = false })
                         .background(AppColors.surface, in: RoundedRectangle(cornerRadius: AppSpacing.radiusFeature, style: .continuous))
-                        .frame(width: 320)
+                        .frame(width: PadReaderBar.askWidth)
                         .padding(.top, PadReaderBar.height)
                         .padding([.trailing, .bottom], AppSpacing.md)
                         .transition(.move(edge: .trailing).combined(with: .opacity))
@@ -136,7 +143,7 @@ private struct ReaderScreen: View {
         .onDisappear {
             markup.annotationSettingData = .noneData()
             theme.isReadingAtNight = false
-            ask.cancel()
+            ask.stop()
         }
         .onChange(of: isPad) { moveAskToNewLayout() }
         .onPencilDoubleTap { _ in switchToEraser() }
@@ -192,8 +199,10 @@ private struct ReaderScreen: View {
                 .fittedSheet(background: viewModel.settings.readingMode == .night ? AppColors.surface : AppColors.ground)
                 .presentationBackgroundInteraction(.enabled) // no dimming, so the page shows its real brightness
         case .ask:
-            AskView(ask: ask, viewModel: viewModel) { viewModel.panel = nil }
-                .presentationDetents([.medium, .large])
+            AskView(ask: ask, viewModel: viewModel, onShowPage: { askHeight = .medium }, onClose: { viewModel.panel = nil })
+                .presentationDetents([.medium, .large], selection: $askHeight)
+                // Half the screen has no room for answers in very large text.
+                .onAppear { if dynamicTypeSize.isAccessibilitySize { askHeight = .large } }
                 .presentationDragIndicator(.visible)
                 .presentationBackgroundInteraction(.enabled(upThrough: .medium))
                 .presentationBackground(AppColors.ground)

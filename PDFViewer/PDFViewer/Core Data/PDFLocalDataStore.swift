@@ -29,8 +29,10 @@ class PDFLocalDataStore {
 
     private let container: NSPersistentContainer
     let context: NSManagedObjectContext
+    private let documentFiles: DocumentFiles
 
-    public init(storeURL: URL? = nil) throws {
+    init(storeURL: URL? = nil, documentFiles: DocumentFiles = .shared) throws {
+        self.documentFiles = documentFiles
         if let storeURL = storeURL {
             // Test
             guard let model = PDFLocalDataStore.model else {
@@ -101,14 +103,13 @@ class PDFLocalDataStore {
         }
     }
 
-    /// Deletes the document together with its AI index and its folder memberships.
+    /// Deletes the document together with its saved text and its folder memberships.
     func delete(pdfKey: String) -> AnyPublisher<Bool, Error> {
         perform { context in
             guard let entity = try Self.pdfEntity(key: pdfKey, in: context) else {
                 throw NSError(domain: "DeleteError", code: 404)
             }
             context.delete(entity)
-            try self.deleteAIIndexSync(documentID: pdfKey, in: context)
 
             let folderRequest: NSFetchRequest<FolderEntity> = FolderEntity.fetchRequest()
             for folder in try context.fetch(folderRequest) {
@@ -119,6 +120,7 @@ class PDFLocalDataStore {
             }
 
             try context.saveOrRollback()
+            self.documentFiles.delete(pdfKey)
             return true
         }
     }
@@ -130,14 +132,22 @@ class PDFLocalDataStore {
         return try context.fetch(request).first
     }
 
-    private func deleteAIIndexSync(documentID: String, in context: NSManagedObjectContext) throws {
-        let chunkRequest: NSFetchRequest<DocumentChunkEntity> = DocumentChunkEntity.fetchRequest()
-        chunkRequest.predicate = NSPredicate(format: "documentKey == %@", documentID)
-        try context.fetch(chunkRequest).forEach { context.delete($0) }
+    private static let clearedOldAIIndexKey = "clearedOldAIIndex"
 
-        let indexRequest: NSFetchRequest<DocumentAIIndexEntity> = DocumentAIIndexEntity.fetchRequest()
-        indexRequest.predicate = NSPredicate(format: "documentKey == %@", documentID)
-        try context.fetch(indexRequest).forEach { context.delete($0) }
+    /// Earlier versions kept every document's text in the library. It lives in its own files now.
+    /// The two empty tables stay: taking them out of the data model could keep a library from opening.
+    func clearOldAIIndex(defaults: UserDefaults = .standard) {
+        guard !defaults.bool(forKey: Self.clearedOldAIIndexKey) else { return }
+        context.perform { [context] in
+            do {
+                for request in [DocumentChunkEntity.fetchRequest(), DocumentAIIndexEntity.fetchRequest()] as [NSFetchRequest<NSFetchRequestResult>] {
+                    try context.execute(NSBatchDeleteRequest(fetchRequest: request))
+                }
+                defaults.set(true, forKey: Self.clearedOldAIIndexKey)
+            } catch {
+                debugPrint("Old AI index not cleared, trying again next time: \(error)")
+            }
+        }
     }
 
     // MARK: - Folder Operations

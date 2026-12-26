@@ -19,6 +19,7 @@ struct SettingsView: View {
     @State private var pageColor = ReadingMode.saved
     @AppStorage(PDFViewerViewModel.turnsPagesKey) private var turnsPages = false
     @AppStorage(MarkupInput.storageKey) private var markupInput = MarkupInput.automatic
+    @AppStorage(CloudModel.key) private var usesCloudModel = false
     @State private var width: CGFloat = 0
 
     private let askStatus = AIAvailabilityService().currentStatus()
@@ -117,6 +118,19 @@ struct SettingsView: View {
                     .font(AppFonts.subheadline)
                     .foregroundColor(AppColors.inkSecondary)
                     .padding(AppSpacing.md)
+            }
+        } else if CloudModel.isApproved {
+            AppSettingsSection(title: AppStrings.Settings.ask) {
+                Toggle(AppStrings.Settings.cloudModel, isOn: $usesCloudModel)
+                    .font(AppFonts.body)
+                    .foregroundColor(AppColors.ink)
+                    .tint(AppColors.accent)
+                    .padding(.horizontal, AppSpacing.md)
+                    .frame(minHeight: 54)
+                Text(AppStrings.Settings.cloudModelDetail)
+                    .font(AppFonts.footnote)
+                    .foregroundColor(AppColors.inkSecondary)
+                    .padding([.horizontal, .bottom], AppSpacing.md)
             }
         }
     }

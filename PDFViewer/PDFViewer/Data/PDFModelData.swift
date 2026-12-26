@@ -80,6 +80,16 @@ extension PDFModelData {
         return FileManager.default.fileExists(atPath: url.path)
     }
 
+    /// What changes about a document while the library is showing it. A view that only holds the
+    /// document looks the same to SwiftUI after a change, so it wouldn't be drawn again.
+    struct Status: Equatable {
+        let lastOpenedPage: Int
+        let lastOpenTime: Date?
+        let isFavorite: Bool
+    }
+
+    var status: Status { Status(lastOpenedPage: lastOpenedPage, lastOpenTime: lastOpenTime, isFavorite: isFavorite) }
+
     /// How far the reader got, 0...1. Nil for a document that was never opened.
     var readingProgress: Double? {
         guard lastOpenTime != nil, totalPageCount > 0 else { return nil }

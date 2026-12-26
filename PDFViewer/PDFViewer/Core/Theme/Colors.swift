@@ -48,6 +48,9 @@ enum AppColors {
 
     /// Reading position, and nothing else
     static let ribbon = Color(lightHex: 0xF26B59, darkHex: 0xF26B59)
+
+    /// The highlighted line on the app icon's page
+    static let iconHighlight = Color(lightHex: 0xFFD43B, darkHex: 0xFFD43B)
     
     // MARK: - Backgrounds
     

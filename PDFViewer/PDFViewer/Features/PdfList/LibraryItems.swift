@@ -13,6 +13,15 @@ struct LibraryItem {
     let isSelecting: Bool
     let isSelected: Bool
     let isBackedUp: Bool
+    private let status: PDFModelData.Status
+
+    init(pdf: PDFModelData, isSelecting: Bool, isSelected: Bool, isBackedUp: Bool) {
+        self.pdf = pdf
+        self.isSelecting = isSelecting
+        self.isSelected = isSelected
+        self.isBackedUp = isBackedUp
+        status = pdf.status
+    }
 
     /// Progress or page count, never both.
     var detail: String {

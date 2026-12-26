@@ -21,6 +21,7 @@ struct PDFViewerApp: App {
         #endif
         Purchases.configure(withAPIKey: RevenueCatConfig.apiKey)
         SolidChrome.configureAppearance()
+        PDFLocalDataStore.shared.clearOldAIIndex()
     }
 
     var body: some Scene {
