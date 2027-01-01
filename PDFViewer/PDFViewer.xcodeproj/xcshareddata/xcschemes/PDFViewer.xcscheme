@@ -75,7 +75,7 @@
          </BuildableReference>
       </BuildableProductRunnable>
       <StoreKitConfigurationFileReference
-         identifier = "../../PdfViewer_Storekit.storekit">
+         identifier = "../../PDF Book Reader &amp; Highlighter.storekit">
       </StoreKitConfigurationFileReference>
    </LaunchAction>
    <ProfileAction

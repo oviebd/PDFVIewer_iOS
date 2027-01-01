@@ -7,7 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		969C2EAE3040AD0A00E6315D /* PdfViewer_Storekit.storekit in Resources */ = {isa = PBXBuildFile; fileRef = 969C2EAD3040AD0A00E6315D /* PdfViewer_Storekit.storekit */; };
+		96075AAC30E8219300341D0C /* PDF Book Reader & Highlighter.storekit in Resources */ = {isa = PBXBuildFile; fileRef = 96075AAB30E8219300341D0C /* PDF Book Reader & Highlighter.storekit */; };
 		96D0C8142F3ECEFC00A5676C /* RevenueCat in Frameworks */ = {isa = PBXBuildFile; productRef = 96D0C8132F3ECEFC00A5676C /* RevenueCat */; };
 		96D0C8162F3ECEFC00A5676C /* RevenueCatUI in Frameworks */ = {isa = PBXBuildFile; productRef = 96D0C8152F3ECEFC00A5676C /* RevenueCatUI */; };
 		96D0C9202F3ED55C00A5676C /* StoreKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 96D0C91F2F3ED55C00A5676C /* StoreKit.framework */; };
@@ -31,7 +31,7 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
-		969C2EAD3040AD0A00E6315D /* PdfViewer_Storekit.storekit */ = {isa = PBXFileReference; lastKnownFileType = text; path = PdfViewer_Storekit.storekit; sourceTree = "<group>"; };
+		96075AAB30E8219300341D0C /* PDF Book Reader & Highlighter.storekit */ = {isa = PBXFileReference; lastKnownFileType = text; path = "PDF Book Reader & Highlighter.storekit"; sourceTree = "<group>"; };
 		96D0C91F2F3ED55C00A5676C /* StoreKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = StoreKit.framework; path = System/Library/Frameworks/StoreKit.framework; sourceTree = SDKROOT; };
 		F3959B892D9272F900554E01 /* PDFViewer.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PDFViewer.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		F3959B992D9272FA00554E01 /* PDFViewerTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PDFViewerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -108,7 +108,7 @@
 		F3959B802D9272F900554E01 = {
 			isa = PBXGroup;
 			children = (
-				969C2EAD3040AD0A00E6315D /* PdfViewer_Storekit.storekit */,
+				96075AAB30E8219300341D0C /* PDF Book Reader & Highlighter.storekit */,
 				F3959B8B2D9272F900554E01 /* PDFViewer */,
 				F3959B9C2D9272FA00554E01 /* PDFViewerTests */,
 				F3959BA62D9272FA00554E01 /* PDFViewerUITests */,
@@ -252,7 +252,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				969C2EAE3040AD0A00E6315D /* PdfViewer_Storekit.storekit in Resources */,
+				96075AAC30E8219300341D0C /* PDF Book Reader & Highlighter.storekit in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -439,7 +439,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_ASSET_PATHS = "\"PDFViewer/Preview Content\"";
-				DEVELOPMENT_TEAM = 8LW87559X5;
+				DEVELOPMENT_TEAM = NFQ897KHYQ;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = PDFViewer/Info.plist;
@@ -456,7 +456,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 0.1;
-				PRODUCT_BUNDLE_IDENTIFIER = com.habiburrahmanovie.PDFViewer;
+				PRODUCT_BUNDLE_IDENTIFIER = com.habiburrahmanovie.PDFReader;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -475,7 +475,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_ASSET_PATHS = "\"PDFViewer/Preview Content\"";
-				DEVELOPMENT_TEAM = 8LW87559X5;
+				DEVELOPMENT_TEAM = NFQ897KHYQ;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = PDFViewer/Info.plist;
@@ -492,7 +492,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 0.1;
-				PRODUCT_BUNDLE_IDENTIFIER = com.habiburrahmanovie.PDFViewer;
+				PRODUCT_BUNDLE_IDENTIFIER = com.habiburrahmanovie.PDFReader;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				SWIFT_EMIT_LOC_STRINGS = YES;
